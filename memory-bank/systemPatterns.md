@@ -1,4 +1,4 @@
-# System Patterns: Zinko Stickers
+# System Patterns: Stickers ZNK
 
 ## Arquitectura General
 - **Patron arquitectonico**: MVVM (Model-View-ViewModel) con arquitectura limpia por capas.

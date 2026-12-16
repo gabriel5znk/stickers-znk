@@ -2,7 +2,7 @@
 
 ## 1. Introduccion y Objetivos
 
-Este documento describe la arquitectura, organizacion interna y esquema de datos del sistema de respaldo (.zip) implementado en **Zinko Stickers**.
+Este documento describe la arquitectura, organizacion interna y esquema de datos del sistema de respaldo (.zip) implementado en **Stickers ZNK**.
 
 A diferencia de la exportacion hacia WhatsApp (la cual transfiere los paquetes hacia la aplicacion externa mediante un ContentProvider dedicado con restricciones estrictas de WhatsApp), este sistema de respaldo tiene como proposito:
 
@@ -17,13 +17,13 @@ A diferencia de la exportacion hacia WhatsApp (la cual transfiere los paquetes h
 El archivo generado es un contenedor ZIP estandar (MIME `application/zip`). Su nomenclatura por defecto sigue el patron:
 
 ```text
-zinko_stickers_backup_<timestamp>.zip
+stickers_znk_backup_<timestamp>.zip
 ```
 
 ### Arbol de Directorios Interno
 
 ```text
-zinko_stickers_backup_<timestamp>.zip
+stickers_znk_backup_<timestamp>.zip
 |-- manifest.json
 +-- packs/
     |-- <identifier_pack_1>/
@@ -58,7 +58,7 @@ El archivo `manifest.json` utiliza codificacion UTF-8 y define la relacion jerar
 | Campo | Tipo | Requerido | Descripcion |
 | :--- | :--- | :--- | :--- |
 | `format_version` | Integer | Si | Version del esquema del formato de respaldo. Valor actual: `1`. |
-| `app_name` | String | Si | Nombre de la aplicacion que origino el respaldo. Valor: `"Zinko Stickers"`. |
+| `app_name` | String | Si | Nombre de la aplicacion que origino el respaldo. Valor: `"Stickers ZNK"`. |
 | `export_timestamp` | Long | Si | Marca de tiempo Unix en milisegundos en el momento de la creacion. |
 | `export_date` | String | Si | Fecha y hora en formato estandar ISO 8601 UTC (ejemplo: `"2026-10-11T14:30:00Z"`). |
 | `packs_count` | Integer | Si | Cantidad total de paquetes incluidos en el respaldo. |
@@ -124,7 +124,7 @@ Permite preservar los ajustes aplicados durante la fase de recorte en caso de fu
 ```json
 {
   "format_version": 1,
-  "app_name": "Zinko Stickers",
+  "app_name": "Stickers ZNK",
   "export_timestamp": 1791738000000,
   "export_date": "2026-10-11T14:20:00Z",
   "packs_count": 1,
@@ -133,7 +133,7 @@ Permite preservar los ajustes aplicados durante la fase de recorte en caso de fu
       "id": "e3b0c442-98fc-1c14-9afb-4c8996fb9242",
       "identifier": "pepe_pack_2026",
       "name": "Pepe Classic",
-      "publisher": "Zinko Stickers",
+      "publisher": "Stickers ZNK",
       "publisher_email": "soporte@zinko.com",
       "publisher_website": "https://zinko.com",
       "privacy_policy_website": "https://zinko.com/privacy",

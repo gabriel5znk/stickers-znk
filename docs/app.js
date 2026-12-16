@@ -2,7 +2,7 @@
   "use strict";
 
   const REPO_OWNER = "gabriel5znk";
-  const REPO_NAME = "zinko-stickers";
+  const REPO_NAME = "stickers-znk";
   const LATEST_API_URL =
     "https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
   const FALLBACK_APK_URL =
@@ -10,97 +10,110 @@
   const FALLBACK_RELEASE_URL =
     "https://github.com/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
   const LOCAL_APK_PATH = "./app-release.apk";
-  const LANG_STORAGE_KEY = "zinko_docs_lang";
+  const LANG_STORAGE_KEY = "stickers_znk_docs_lang";
 
   const ALLOWED_HOSTS = new Set([
     "github.com",
     "objects.githubusercontent.com",
-    "release-assets.githubusercontent.com"
+    "release-assets.githubusercontent.com",
+    "www.virustotal.com",
+    "virustotal.com"
   ]);
 
-  const EN_TRANSLATIONS = {
-    page_title: "Zinko Stickers — Create WhatsApp stickers with no ads or limits",
-    meta_desc: "Free, ad-free Android app. Turn photos, videos, GIFs, and links from TikTok, YouTube, Instagram, X, and Facebook into WhatsApp-ready stickers.",
-    nav_advantages: "Advantages",
-    nav_features: "Features",
-    nav_install: "How to install",
-    nav_release: "Latest version",
-    nav_download: "Download APK",
-    hero_title: "WhatsApp stickers without ads or rejections.",
-    hero_subtitle: "Turn photos, videos, GIFs, or links from your favorite social networks into WhatsApp sticker packs. Fast, private, and built to work the first time.",
-    hero_how_to: "How to install on Android",
-    hero_mit: "Open source (MIT)",
-    pp_mobile_pill: "Play Protect warning?",
-    mock_sub: "512x512 px • Transparent WebP",
-    mock_static_k: "Static",
-    mock_static_v: "< 100 KB guaranteed",
-    mock_anim_k: "Animated",
-    mock_anim_v: "Up to 9.6s • < 500 KB",
-    mock_speed_k: "Speed",
-    mock_speed_v: "0.5x to 3.0x live",
-    mock_backup_k: "Backup",
-    mock_backup_v: ".zip export",
-    mock_gallery: "Gallery",
-    adv_title: "Designed to save time, no strings attached.",
-    adv_desc: "Many sticker apps are packed with intrusive ads, watermarks, or fail when exporting to WhatsApp. Zinko Stickers handles everything locally.",
-    adv1_title: "0 ads and 100% private",
-    adv1_body: "No ad screens, no mandatory accounts, and no uploading personal photos to external servers. Everything is processed right on your phone.",
-    adv2_title: "Direct import from social networks",
-    adv2_body: "Share a link from YouTube, TikTok, Instagram, Twitter/X, or Facebook directly to Zinko Stickers and turn videos or photos into stickers in seconds.",
-    adv3_title: "Smooth animated stickers up to 9.6s",
-    adv3_body: "Hardware-accelerated encoding prevents frame freezes and automatically optimizes compression to meet WhatsApp's strict file limit.",
-    feat_title: "Full control when you want it, automatic when you don't.",
-    feat_desc: "Explore tools built both for creating a sticker in 10 seconds and for fine-tuning every detail.",
-    tab_edit: "Editing & Crop",
-    tab_video: "Video & Speed",
-    tab_packs: "Packs & WhatsApp",
-    feat_e1_title: "Smart crop, zoom, and X / Y axes",
-    feat_e1_body: "Automatically snap transparent margins to width or height, or switch to exact X and Y crop mode to trim unwanted edges without stretching.",
-    feat_e2_title: "Fast background removal",
-    feat_e2_body: "Optionally enable the background remover with tolerance control to clean uniform backgrounds instantly and preview transparency before saving.",
-    feat_v1_title: "0.5x to 3.0x speed with live preview",
-    feat_v1_body: "Use the slider or quick presets to slow down or speed up animated stickers and see exactly how many seconds of the source video are captured before saving.",
-    feat_v2_title: "Custom duration per pack",
-    feat_v2_body: "Set a custom max limit under 9.6s when creating an animated pack, or adjust each sticker's duration while always staying compliant with WhatsApp rules.",
-    feat_p1_title: "Export even with 1 or 2 stickers",
-    feat_p1_body: "If you haven't reached 3 stickers yet, Zinko automatically adds temporary transparent fillers so you can export your pack to WhatsApp right away and update it later.",
-    feat_p2_title: ".zip backups and batch management",
-    feat_p2_body: "Move stickers between packs, customize your tray icon, sort or search collections, and export portable .zip backups.",
-    inst_title: "How to install on Android in 3 steps.",
-    inst_desc: "Because it downloads directly from GitHub, Android will ask you to confirm installation once.",
-    inst_s1_title: "Download the APK file",
-    inst_s1_body: "Tap the green download button above to get the latest app-release.apk file on your device.",
-    inst_s2_title: "Open the downloaded file",
-    inst_s2_body: "Tap the download notification or open it from your Downloads folder. If Android asks, allow installing apps from your browser.",
-    inst_s3_title: "Install and update in-app",
-    inst_s3_body: "Confirm the installation on your phone (if Play Protect shows a prompt, check the note right below). Future updates will notify you inside the app.",
-    pp_title: "Why does Google Play Protect show a warning?",
-    pp_body: "Even though Zinko Stickers is safe and open source, Google places increasingly strict preventive warnings on free apps distributed outside the Play Store. You can read more at",
-    pp_step1: "If you see the \"Harmful app blocked\" prompt, tap \"More details\" (instead of \"Got it\").",
-    pp_step2: "Inside More details, \"Install anyway\" will appear: tap it to finish installing. (Exact wording may vary slightly by device).",
-    release_btn: "View release on GitHub",
-    release_loading: "Loading latest release notes from GitHub Releases...",
-    cta_title: "Start creating your stickers today.",
-    cta_desc: "Free, ad-free, and compatible with WhatsApp and WhatsApp Business on Android 8.0 or higher.",
-    cta_btn: "Download latest version (APK)",
-    footer_desc: "Native Android app built with Kotlin and Jetpack Compose to create and export WhatsApp stickers.",
-    footer_col_dl: "Download",
-    footer_latest_apk: "Latest APK",
-    footer_all_releases: "All releases",
-    footer_install_guide: "Install guide",
-    footer_col_proj: "Project",
-    footer_repo: "GitHub repository",
-    footer_issues: "Report an issue",
-    footer_license: "MIT License",
-    footer_col_req: "Requirements",
-    footer_req1: "Android 8.0 (API 26) or higher",
-    footer_req2: "WhatsApp or WhatsApp Business",
-    footer_copy: "Zinko Stickers — Open source under the MIT License.",
-    footer_disclaimer: "Independent project not affiliated with WhatsApp LLC or Meta Platforms."
+  const ES_TRANSLATIONS = {
+    page_title: "Stickers ZNK — Crea stickers para WhatsApp sin anuncios ni límites",
+    meta_desc: "Aplicación gratuita, de código abierto y sin publicidad para Android. Convierte fotos, videos, GIFs y enlaces de TikTok, YouTube, Instagram, X y Facebook en stickers listos para WhatsApp.",
+    nav_advantages: "Ventajas",
+    nav_features: "Funciones",
+    nav_install: "Cómo instalar",
+    nav_release: "Última versión",
+    nav_download: "Descargar APK",
+    hero_title: "Stickers para WhatsApp sin publicidad ni rechazos.",
+    hero_subtitle: "Convierte fotos, videos, GIFs o enlaces de tus redes favoritas en paquetes de stickers listos para WhatsApp. Rápido, privado y pensado para que funcione a la primera.",
+    hero_how_to: "Cómo instalar en Android",
+    hero_mit: "Código abierto (MIT)",
+    pp_mobile_pill: "¿Advertencia de Play Protect?",
+    mock_sub: "512x512 px • WebP transparente",
+    mock_static_k: "Estáticos",
+    mock_static_v: "< 100 KB garantizado",
+    mock_anim_k: "Animados",
+    mock_anim_v: "Hasta 9.6s • < 500 KB",
+    mock_speed_k: "Velocidad",
+    mock_speed_v: "0.5x a 3.0x en vivo",
+    mock_backup_k: "Respaldo",
+    mock_backup_v: "Exportación .zip",
+    mock_gallery: "Galería",
+    adv_title: "Diseñada para ahorrar tiempo, sin trampas.",
+    adv_desc: "Muchas apps de stickers están llenas de anuncios invasivos, marcas de agua o fallan al exportar a WhatsApp. Stickers ZNK resuelve todo en local.",
+    adv1_title: "0 anuncios y 100% privada",
+    adv1_body: "Sin pantallas publicitarias, sin cuentas obligatorias y sin subir tus fotos personales a servidores externos. Todo se procesa en tu teléfono.",
+    adv2_title: "Importación directa desde redes",
+    adv2_body: "Comparte un enlace desde YouTube, TikTok, Instagram, Twitter/X o Facebook directo hacia Stickers ZNK y convierte videos o fotos en segundos.",
+    adv3_title: "Animados fluidos hasta 9.6s",
+    adv3_body: "Codificación nativa por hardware que evita congelamientos y ajusta la compresión automáticamente para cumplir el límite estricto de WhatsApp.",
+    feat_title: "Control total cuando lo quieres, automático cuando no.",
+    feat_desc: "Explora las herramientas pensadas tanto para crear un sticker en 10 segundos como para personalizar cada detalle.",
+    tab_edit: "Edición y Recorte",
+    tab_video: "Video y Velocidad",
+    tab_packs: "Packs y WhatsApp",
+    feat_e1_title: "Recorte inteligente, zoom y ejes X / Y",
+    feat_e1_body: "Ajusta automáticamente los bordes transparentes al ancho o alto, o cambia al modo de recorte exacto en X e Y para quitar márgenes no deseados sin deformar el sticker.",
+    feat_e2_title: "Eliminación rápida de fondo",
+    feat_e2_body: "Activa opcionalmente el removedor de fondo con control de tolerancia para limpiar fondos uniformes al instante y previsualizar la transparencia antes de guardar.",
+    feat_v1_title: "Velocidad de 0.5x a 3.0x con vista previa en vivo",
+    feat_v1_body: "Usa el deslizador o botones rápidos para ralentizar o acelerar tus stickers animados y mira exactamente cuántos segundos captura del video original antes de guardar.",
+    feat_v2_title: "Duración personalizada por paquete",
+    feat_v2_body: "Configura un límite máximo menor a 9.6s al crear un paquete animado, o ajusta la duración individual de cada sticker respetando siempre las reglas de WhatsApp.",
+    feat_p1_title: "Exporta incluso con 1 o 2 stickers",
+    feat_p1_body: "Si aún no completas 3 stickers, Stickers ZNK genera rellenos transparentes temporales automáticamente para que puedas usar tu paquete en WhatsApp de inmediato y actualizarlo después.",
+    feat_p2_title: "Respaldos .zip y gestión en lote",
+    feat_p2_body: "Mueve stickers entre paquetes, personaliza el ícono de bandeja, ordena o busca tus colecciones, y guarda copias de seguridad portables en un archivo comprimido.",
+    inst_title: "Cómo instalarla en tu Android en 3 pasos.",
+    inst_desc: "Al descargarse directamente desde GitHub Releases, Android te pedirá confirmar la instalación una sola vez.",
+    inst_s1_title: "Descarga el archivo APK",
+    inst_s1_body: "Pulsa el botón verde de descarga arriba para bajar el archivo app-release.apk más reciente en tu dispositivo.",
+    inst_s2_title: "Abre el archivo descargado",
+    inst_s2_body: "Toca la notificación de descarga o ábrelo desde tu carpeta de Descargas. Si Android lo solicita, habilita el permiso para instalar aplicaciones desde tu navegador.",
+    inst_s3_title: "Instala y actualiza desde la app",
+    inst_s3_body: "Acepta la instalación en tu teléfono (si aparece el aviso de Play Protect, mira la aclaración justo debajo). Las futuras actualizaciones te avisarán dentro de la app.",
+    pp_title: "¿Por qué aparece el aviso de Google Play Protect?",
+    pp_body: "Aunque Stickers ZNK es segura y su código es público, Google aplica cada vez más restricciones y alertas preventivas a las aplicaciones gratuitas distribuidas fuera de Play Store. Puedes leer más sobre estas restricciones en",
+    pp_step1: "Si aparece la pantalla \"Se bloqueó app dañina\", pulsa en \"Más detalles\" (en lugar de \"Entendido\").",
+    pp_step2: "Dentro de los detalles se desplegará la opción \"Instalar de todas formas\": púlsala para completar la instalación. (El texto exacto puede variar levemente según el teléfono).",
+    trust_title: "Código abierto y verificación de seguridad",
+    trust_body: "Stickers ZNK es completamente de código abierto en GitHub bajo licencia MIT, procesa todo en local sin anuncios y cada APK publicado se analiza automáticamente con VirusTotal.",
+    trust_github_link: "Ver código fuente en GitHub",
+    trust_vt_link: "Ver reporte del APK en VirusTotal",
+    release_btn: "Ver release en GitHub",
+    release_loading: "Cargando notas de la última versión desde GitHub Releases...",
+    faq_title: "Preguntas frecuentes",
+    faq_q1: "¿Stickers ZNK es gratis y sin anuncios?",
+    faq_a1: "Sí. Stickers ZNK es 100% gratuita, de código abierto bajo licencia MIT, sin anuncios, sin marcas de agua y sin cuenta obligatoria. Todo el procesamiento se realiza en local en tu dispositivo Android.",
+    faq_q2: "¿Es seguro instalar el APK de Stickers ZNK?",
+    faq_a2: "Sí. Todo el código fuente es público y auditable en GitHub bajo licencia MIT, y cada APK publicado se analiza con VirusTotal. Google Play Protect puede mostrar un aviso genérico únicamente porque la app se distribuye desde GitHub Releases fuera de Play Store.",
+    faq_q3: "¿Desde qué redes sociales puedo importar videos o fotos?",
+    faq_a3: "Puedes compartir o pegar enlaces directamente desde YouTube, TikTok, Instagram, X (Twitter) y Facebook, además de seleccionar fotos, videos y GIFs desde tu galería local de Android.",
+    cta_title: "Empieza a crear tus stickers hoy mismo.",
+    cta_desc: "Gratis, sin publicidad y compatible con WhatsApp y WhatsApp Business en Android 8.0 o superior.",
+    cta_btn: "Descargar última versión (APK)",
+    footer_desc: "Aplicación nativa Android en Kotlin y Jetpack Compose para crear y exportar stickers a WhatsApp.",
+    footer_col_dl: "Descarga",
+    footer_latest_apk: "Último APK",
+    footer_all_releases: "Todas las versiones",
+    footer_install_guide: "Guía de instalación",
+    footer_col_proj: "Proyecto",
+    footer_repo: "Repositorio en GitHub",
+    footer_issues: "Reportar un problema",
+    footer_license: "Licencia MIT",
+    footer_col_req: "Requisitos",
+    footer_req1: "Android 8.0 (API 26) o superior",
+    footer_req2: "WhatsApp o WhatsApp Business",
+    footer_copy: "Stickers ZNK — Código abierto bajo licencia MIT.",
+    footer_disclaimer: "Proyecto independiente no afiliado con WhatsApp LLC ni Meta Platforms."
   };
 
-  const ES_CACHE = {};
-  let currentLang = "es";
+  const EN_CACHE = {};
+  let currentLang = "en";
   let lastVersionLabel = "";
   let lastSizeLabel = "";
   let lastReleaseName = "";
@@ -119,24 +132,24 @@
     return first.startsWith("es") ? "es" : "en";
   }
 
-  function cacheSpanishDefaults() {
-    ES_CACHE.page_title = document.title;
+  function cacheEnglishDefaults() {
+    EN_CACHE.page_title = document.title;
     const metaDesc = document.getElementById("meta-description");
-    if (metaDesc) ES_CACHE.meta_desc = metaDesc.getAttribute("content") || "";
+    if (metaDesc) EN_CACHE.meta_desc = metaDesc.getAttribute("content") || "";
 
     document.querySelectorAll("[data-i18n]").forEach(function (el) {
       const key = el.getAttribute("data-i18n");
-      if (key && !(key in ES_CACHE)) {
-        ES_CACHE[key] = el.textContent;
+      if (key && !(key in EN_CACHE)) {
+        EN_CACHE[key] = el.textContent;
       }
     });
   }
 
   function applyLanguage(lang) {
-    currentLang = lang === "en" ? "en" : "es";
+    currentLang = lang === "es" ? "es" : "en";
     document.documentElement.lang = currentLang;
 
-    const dict = currentLang === "en" ? EN_TRANSLATIONS : ES_CACHE;
+    const dict = currentLang === "es" ? ES_TRANSLATIONS : EN_CACHE;
     if (dict.page_title) document.title = dict.page_title;
     const metaDesc = document.getElementById("meta-description");
     if (metaDesc && dict.meta_desc) {
@@ -152,9 +165,9 @@
 
     const keepLink = document.getElementById("keep-android-open-link");
     if (keepLink) {
-      const url = currentLang === "en" ? "https://keepandroidopen.org/" : "https://keepandroidopen.org/es/";
+      const url = currentLang === "es" ? "https://keepandroidopen.org/es/" : "https://keepandroidopen.org/";
       keepLink.setAttribute("href", url);
-      keepLink.textContent = currentLang === "en" ? "keepandroidopen.org" : "keepandroidopen.org/es";
+      keepLink.textContent = currentLang === "es" ? "keepandroidopen.org/es" : "keepandroidopen.org";
     }
 
     document.querySelectorAll(".lang-switch__btn").forEach(function (btn) {
@@ -168,24 +181,24 @@
     const heroLabel = document.getElementById("hero-download-label");
     if (heroLabel) {
       if (lastVersionLabel) {
-        heroLabel.textContent = currentLang === "en"
-          ? "Download " + lastVersionLabel + " (APK)"
-          : "Descargar " + lastVersionLabel + " (APK)";
+        heroLabel.textContent = currentLang === "es"
+          ? "Descargar " + lastVersionLabel + " (APK)"
+          : "Download " + lastVersionLabel + " (APK)";
       } else {
-        heroLabel.textContent = currentLang === "en"
-          ? "Download Zinko Stickers (APK)"
-          : "Descargar Zinko Stickers (APK)";
+        heroLabel.textContent = currentLang === "es"
+          ? "Descargar Stickers ZNK (APK)"
+          : "Download Stickers ZNK (APK)";
       }
     }
 
     const versionMeta = document.getElementById("release-version-meta");
     if (versionMeta) {
       if (lastVersionLabel) {
-        versionMeta.textContent = (currentLang === "en" ? "Latest version: " : "Última versión: ") + lastVersionLabel;
+        versionMeta.textContent = (currentLang === "es" ? "Última versión: " : "Latest version: ") + lastVersionLabel;
       } else {
-        versionMeta.textContent = currentLang === "en"
-          ? "Latest version available on GitHub"
-          : "Última versión disponible en GitHub";
+        versionMeta.textContent = currentLang === "es"
+          ? "Última versión disponible en GitHub"
+          : "Latest version available on GitHub";
       }
     }
 
@@ -193,13 +206,13 @@
     if (sizeMeta) {
       sizeMeta.textContent = lastSizeLabel
         ? "app-release.apk (" + lastSizeLabel + ")"
-        : (currentLang === "en" ? "File: app-release.apk" : "Archivo: app-release.apk");
+        : (currentLang === "es" ? "Archivo: app-release.apk" : "File: app-release.apk");
     }
 
     const titleEl = document.getElementById("release-title");
     if (titleEl) {
       titleEl.textContent = lastReleaseName || (
-        currentLang === "en" ? "Latest version available on GitHub" : "Última versión disponible en GitHub"
+        currentLang === "es" ? "Última versión disponible en GitHub" : "Latest version available on GitHub"
       );
     }
 
@@ -239,6 +252,12 @@
     return (bytes / (1024 * 1024)).toFixed(1) + " MB";
   }
 
+  function extractVirusTotalUrl(bodyText) {
+    if (typeof bodyText !== "string" || !bodyText) return "";
+    const match = bodyText.match(/https:\/\/(?:www\.)?virustotal\.com\/gui\/file\/[a-fA-F0-9]{64}/);
+    return match ? match[0] : "";
+  }
+
   function cleanMarkdownLine(line) {
     return line
       .replace(/^#{1,6}\s*/, "")
@@ -264,9 +283,9 @@
 
     if (lines.length === 0) {
       const li = document.createElement("li");
-      li.textContent = currentLang === "en"
-        ? "See all release details directly on the GitHub Releases page."
-        : "Consulta todos los detalles directamente en la página de releases de GitHub.";
+      li.textContent = currentLang === "es"
+        ? "Consulta todos los detalles directamente en la página de releases de GitHub."
+        : "See all release details directly on the GitHub Releases page.";
       listEl.appendChild(li);
       return;
     }
@@ -301,6 +320,7 @@
 
   async function loadLatestRelease() {
     const githubLinkEl = document.getElementById("release-github-link");
+    const vtLinkEl = document.getElementById("virustotal-report-link");
     const notesListEl = document.getElementById("release-notes-list");
 
     const localApkReady = await checkLocalApkAvailable();
@@ -347,17 +367,29 @@
       if (githubLinkEl && isSafeHttpsUrl(data.html_url)) {
         githubLinkEl.setAttribute("href", data.html_url);
       }
+
+      if (vtLinkEl) {
+        const vtUrl = extractVirusTotalUrl(lastReleaseBody);
+        if (vtUrl && isSafeHttpsUrl(vtUrl)) {
+          vtLinkEl.setAttribute("href", vtUrl);
+        } else if (isSafeHttpsUrl(data.html_url)) {
+          vtLinkEl.setAttribute("href", data.html_url);
+        }
+      }
     } catch (_) {
       updateDownloadTargets(localApkReady ? LOCAL_APK_PATH : FALLBACK_APK_URL, "", "");
       if (githubLinkEl) {
         githubLinkEl.setAttribute("href", FALLBACK_RELEASE_URL);
       }
+      if (vtLinkEl) {
+        vtLinkEl.setAttribute("href", FALLBACK_RELEASE_URL);
+      }
       if (notesListEl) {
         notesListEl.replaceChildren();
         const li = document.createElement("li");
-        li.textContent = currentLang === "en"
-          ? "Direct download ready. You can check the full history on GitHub Releases."
-          : "Descarga directa lista. Puedes consultar el historial completo en GitHub Releases.";
+        li.textContent = currentLang === "es"
+          ? "Descarga directa lista. Puedes consultar el historial completo en GitHub Releases."
+          : "Direct download ready. You can check the full history on GitHub Releases.";
         notesListEl.appendChild(li);
       }
     }
@@ -396,7 +428,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
-    cacheSpanishDefaults();
+    cacheEnglishDefaults();
     initFeatureTabs();
     initLanguageSwitcher();
     applyLanguage(detectInitialLang());

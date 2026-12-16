@@ -69,8 +69,8 @@ class StickerPackTest {
         val animatedPack = StickerPack(isAnimated = true)
         assertFalse(staticPack.isAnimated)
         assertTrue(animatedPack.isAnimated)
-        assertEquals("Zinko Stickers", staticPack.publisher)
-        assertEquals("Zinko Stickers", animatedPack.publisher)
+        assertEquals("Stickers ZNK", staticPack.publisher)
+        assertEquals("Stickers ZNK", animatedPack.publisher)
 
         try {
             AppLocale.updateLanguage(AppLanguage.SPANISH)

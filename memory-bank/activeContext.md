@@ -1,3 +1,9 @@
+- Desarrollo activo de Version `v1.5.0` (`versionCode 7`, estado `UNRELEASED` en `releases/v1.5.0.md`):
+  - Rebrand completo de **Zinko Stickers** a **Stickers ZNK** en la app Android (`strings.xml`, `StickerPack`, `StickerPackBackupManager`, `AppUpdateManager` -> `gabriel5znk/stickers-znk`, `StickerViewModel`, `PackListScreen`, `PackMetadataReviewScreen`, `StickerPackRepository`, tests), GitHub Pages (`docs/`), `README.md`, documentacion tecnica y `memory-bank/` (conservando intactos los historicos `releases/v1.x.md`).
+  - Idioma ingles por defecto garantizado para terceros idiomas (no ES/EN): `res/values/strings.xml` en ingles, `res/values-es/strings.xml` en espanol (eliminando `values-en/`), `AppLocaleTest`, y `docs/index.html` con `<html lang="en">` como base estatica.
+  - Descubrimiento para buscadores e IAs (GEO/AEO) en GitHub Pages: JSON-LD (`SoftwareApplication` + `FAQPage`), `docs/llms.txt`, `docs/robots.txt`, `docs/sitemap.xml`, `canonical`, metadatos `og:*` y `twitter:*`, FAQ semantica y bloque discreto de transparencia (GitHub MIT + VirusTotal) dentro de `<main>`.
+  - Automatizacion de analisis de seguridad en VirusTotal via `.github/workflows/virustotal-release-scan.yml` (SHA-256 + envio con secreto `VT_API_KEY` + enlace automatico en la release consumido por `docs/app.js`).
+
 - Cierre de Version `v1.4.1` (`versionCode 6`, estado `RELEASED` en `releases/v1.4.1.md`, fecha `2026-11-27`):
   - Correcciones en `TwitterMediaResolver`, `AppUpdateManager` / `MainActivity` / `StickerViewModel` y `CropScreen`:
     - Soporte de fotos estaticas en publicaciones de Twitter / X (`TwitterMediaResolver.isImageMediaUrl`, extraccion de `photos`/`all` en FxTwitter, `media_url_https`/`photos` en Syndication, redirecciones a imagenes en `d.fxtwitter.com`, deteccion de extension/Content-Type de imagen sin `normalizeMp4Brands`).

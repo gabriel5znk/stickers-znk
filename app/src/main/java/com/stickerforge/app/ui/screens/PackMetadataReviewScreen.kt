@@ -180,7 +180,7 @@ fun PackMetadataReviewScreen(
                             color = TextPrimary
                         )
                         Text(
-                            text = "${activePack.name} • Zinko Stickers",
+                            text = "${activePack.name} • Stickers ZNK",
                             fontSize = 11.sp,
                             color = TextSecondary
                         )

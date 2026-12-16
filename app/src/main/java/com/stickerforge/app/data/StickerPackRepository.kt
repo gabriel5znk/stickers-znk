@@ -156,7 +156,7 @@ class StickerPackRepository(
                 val id = pObj.getString("id")
                 val identifier = pObj.optString("identifier", StickerPack.sanitizeIdentifier(id))
                 val name = pObj.getString("name")
-                val publisher = pObj.optString("publisher", "Zinko Stickers")
+                val publisher = pObj.optString("publisher", "Stickers ZNK")
                 val publisherEmail = pObj.optString("publisher_email", "")
                 val publisherWebsite = pObj.optString("publisher_website", "")
                 val privacyPolicy = pObj.optString("privacy_policy_website", "")

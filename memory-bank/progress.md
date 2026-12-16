@@ -1,7 +1,7 @@
-# Progress: Zinko Stickers
+# Progress: Stickers ZNK
 
 ## Estado General del Proyecto
-- **Fase actual**: Version `1.4.1` (`versionCode 6`) cerrada y marcada como `RELEASED` en `releases/v1.4.1.md` (`2026-11-27`); sin release `UNRELEASED` activa hasta iniciar nuevo trabajo.
+- **Fase actual**: Version `1.5.0` (`versionCode 7`) en desarrollo (`UNRELEASED` en `releases/v1.5.0.md`): rebrand completo a **Stickers ZNK** (`gabriel5znk/stickers-znk`), idioma ingles por defecto en Android y GitHub Pages, datos estructurados (JSON-LD, `llms.txt`, `robots.txt`, `sitemap.xml`), bloque de confianza Open Source / VirusTotal y automatizacion de analisis VirusTotal en GitHub Actions.
 - **Estado de entrega**: Todas las fases del PRD mas soporte de Stickers Animados, Sistema de Respaldo ZIP y mejoras en curso para `v1.4.0`.
 - **Estado de documentacion**: Memory Bank y directorio `releases/` completamente actualizados y alineados.
 
@@ -12,7 +12,7 @@
 | Fase 0 | Definicion y Memory Bank | Completado | PRD analizado y archivos de contexto creados |
 | Fase 1 | Proyecto base + Galeria | Completado | Proyecto Android, Compose UI, Photo Picker, VM y build exitoso |
 | Fase 2 | Recorte y procesamiento | Completado | Recorte 1:1, escalado FIT con bordes transparentes, WebP <100 KB |
-| Fase 2.5 | Arquitectura Zinko Stickers | Completado | Nombre "Zinko Stickers", PackListScreen con buscador/filtros, distincion estatico/animado y debounce anti-cuelgues |
+| Fase 2.5 | Arquitectura Stickers ZNK | Completado | Nombre "Stickers ZNK", PackListScreen con buscador/filtros, distincion estatico/animado y debounce anti-cuelgues |
 | Fase 3 | Metadatos y empaquetado | Completado | Gestion de nombres, 1-3 emojis, accesibilidad (<=125 chars), tray icon (96x96 px <50 KB) y generacion `contents.json` |
 | Fase 4 | Exportacion a WhatsApp | Completado | `StickerContentProvider` seguro, Intent oficial `ENABLE_STICKER_PACK`, deteccion de WhatsApp y W4B |
 | Fase 5 | Pulido y validaciones | Completado | Persistencia local completa, logo Zinko en mipmaps y UI, PackPreviewScreen con simulacion de chat, proteccion OOM para >10 MB y 27 tests |
@@ -78,7 +78,7 @@
 - [x] Se genera `contents.json` estricto conforme a la especificacion de WhatsApp.
 - [x] La app no crashea al seleccionar imagenes de mas de 10 MB (submuestreo inteligente y captura preventiva de OOM).
 - [x] Los paquetes y stickers persisten al cerrar y reabrir la aplicacion.
-- [x] El icono y logo de la aplicacion utilizan el diseno cuadrado oficial de Zinko Stickers en todas las densidades.
+- [x] El icono y logo de la aplicacion utilizan el diseno cuadrado oficial de Stickers ZNK en todas las densidades.
 - [x] Vista previa funcional con simulacion de chat y alternador de fondos de WhatsApp.
 - [x] Exportacion a archivo comprimido (.zip) con seleccion de todos o ciertos paquetes y conservacion integral de assets y metadatos.
 - [x] Importacion desde archivo comprimido (.zip) con recuperacion integra de nombres, stickers, tray icons, emojis, accesibilidad y recorte.

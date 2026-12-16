@@ -245,7 +245,7 @@ class StickerViewModel(
      */
     fun createNewPack(
         name: String = tr("Nuevo Pack", "New Pack"),
-        publisher: String = "Zinko Stickers",
+        publisher: String = "Stickers ZNK",
         isAnimated: Boolean = false,
         maxDurationMs: Long = 9600L
     ): Boolean {
@@ -259,7 +259,7 @@ class StickerViewModel(
             val count = _uiState.value.packs.size + 1
             "Pack $count"
         }
-        val trimmedPublisher = publisher.trim().ifEmpty { "Zinko Stickers" }
+        val trimmedPublisher = publisher.trim().ifEmpty { "Stickers ZNK" }
 
         val newPack = StickerPack(
             id = UUID.randomUUID().toString(),
@@ -347,7 +347,7 @@ class StickerViewModel(
 
     fun updatePackDetails(packId: String, newName: String, newPublisher: String) {
         val trimmedName = newName.trim()
-        val trimmedPublisher = newPublisher.trim().ifEmpty { "Zinko Stickers" }
+        val trimmedPublisher = newPublisher.trim().ifEmpty { "Stickers ZNK" }
         _uiState.update { state ->
             val updated = state.packs.map { pack ->
                 if (pack.id == packId) {
@@ -365,7 +365,7 @@ class StickerViewModel(
     }
 
     fun updatePackName(packId: String, newName: String) {
-        val currentPublisher = _uiState.value.packs.firstOrNull { it.id == packId }?.publisher ?: "Zinko Stickers"
+        val currentPublisher = _uiState.value.packs.firstOrNull { it.id == packId }?.publisher ?: "Stickers ZNK"
         updatePackDetails(packId, newName, currentPublisher)
     }
 

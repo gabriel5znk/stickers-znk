@@ -1,4 +1,4 @@
-# Zinko Stickers
+# Stickers ZNK
 
 [![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin%201.9+-blue.svg)](https://kotlinlang.org)
@@ -13,7 +13,7 @@ Aplicacion nativa para Android disenada para crear, personalizar, respaldar y ex
 
 ## Descripcion
 
-Zinko Stickers permite transformar fotografias, videos y GIFs de tu galeria en stickers optimizados para WhatsApp. La aplicacion procesa los archivos multimedia de forma eficiente garantizando compatibilidad total, fondos transparentes, resolucion estricta de 512x512 pixeles y control riguroso de peso, evitando errores de exportacion o rechazos por parte de WhatsApp.
+Stickers ZNK permite transformar fotografias, videos y GIFs de tu galeria en stickers optimizados para WhatsApp. La aplicacion procesa los archivos multimedia de forma eficiente garantizando compatibilidad total, fondos transparentes, resolucion estricta de 512x512 pixeles y control riguroso de peso, evitando errores de exportacion o rechazos por parte de WhatsApp.
 
 Ademas, incluye un sistema completo de respaldo e importacion/exportacion en archivos comprimidos `.zip`, lo que permite conservar o compartir colecciones enteras entre dispositivos sin depender de servidores externos ni perder configuraciones.
 
@@ -61,7 +61,7 @@ Para instalar y probar la aplicacion directamente en tu dispositivo Android:
 
 ## Especificaciones Tecnicas de WhatsApp
 
-| Parametro | Requerimiento Oficial | Manejo en Zinko Stickers |
+| Parametro | Requerimiento Oficial | Manejo en Stickers ZNK |
 |---|---|---|
 | Resolucion del sticker | 512 x 512 px | Redimensionado exacto con aspect ratio preservado y fondo transparente |
 | Peso maximo (Estatico) | Menor a 100 KB | Compresion adaptativa WebP |
@@ -127,8 +127,8 @@ app/src/main/java/com/stickerforge/app/
 
 1. Clonar el repositorio:
    ```bash
-   git clone git@github.com:gabriel5znk/zinko-stickers.git
-   cd zinko-stickers
+   git clone git@github.com:gabriel5znk/stickers-znk.git
+   cd stickers-znk
    ```
 
 2. Ejecutar pruebas unitarias:

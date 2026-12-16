@@ -1,4 +1,4 @@
-# Especificacion del Pipeline de Stickers Animados: Zinko Stickers
+# Especificacion del Pipeline de Stickers Animados: Stickers ZNK
 
 ## 1. Proposito y Alcance
 Este documento define la arquitectura estandar, algoritmos, umbrales y tecnicas de procesamiento para la transformacion de cualquier fuente de video o animacion (archivos locales, TikTok, Twitter/X, o futuras fuentes) en stickers animados WebP compatibles con WhatsApp.
@@ -12,7 +12,7 @@ Toda nueva funcionalidad que procese video o animaciones dentro de la aplicacion
 ## 2. Restricciones y Especificaciones Tecnicas de WhatsApp
 Para que un sticker animado sea aceptado sin rechazos por el validador oficial de WhatsApp, debe cumplir los siguientes parametros exactos:
 
-| Parametro | Especificacion Oficial WhatsApp | Margen Implementado en Zinko Stickers |
+| Parametro | Especificacion Oficial WhatsApp | Margen Implementado en Stickers ZNK |
 | :--- | :--- | :--- |
 | **Formato de Archivo** | Animated WebP (Extended VP8X con chunks ANIM y ANMF) | Generado a nivel de bytes en contenedor RIFF WebP |
 | **Dimensiones** | 512 x 512 pixeles exactos | 512 x 512 pixeles exactos con lienzo transparente |

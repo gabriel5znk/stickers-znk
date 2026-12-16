@@ -64,18 +64,18 @@ class StickerPackRepositoryTest {
 
         val pack1 = StickerPack(
             id = "pack_alpha",
-            identifier = "zinko_pack_alpha",
+            identifier = "znk_pack_alpha",
             name = "Pack Alpha",
-            publisher = "Zinko Artista",
+            publisher = "ZNK Artista",
             isAnimated = false,
             stickers = listOf(stickerItem)
         )
 
         val pack2 = StickerPack(
             id = "pack_beta",
-            identifier = "zinko_pack_beta",
+            identifier = "znk_pack_beta",
             name = "Pack Beta",
-            publisher = "Zinko Artista",
+            publisher = "ZNK Artista",
             isAnimated = true,
             stickers = emptyList()
         )
@@ -93,7 +93,7 @@ class StickerPackRepositoryTest {
         val loadedPack1 = loadedState?.packs?.first { it.id == "pack_alpha" }
         assertNotNull(loadedPack1)
         assertEquals("Pack Alpha", loadedPack1?.name)
-        assertEquals("Zinko Artista", loadedPack1?.publisher)
+        assertEquals("ZNK Artista", loadedPack1?.publisher)
         assertEquals(1, loadedPack1?.stickers?.size)
 
         val loadedSticker = loadedPack1?.stickers?.first()

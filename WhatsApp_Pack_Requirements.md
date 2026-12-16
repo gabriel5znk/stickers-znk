@@ -12,7 +12,7 @@ El archivo `contents.json` es el manifiesto que describe el paquete. Debe residi
 
 | Campo | Obligatorio | Tipo | Descripción |
 |-------|-------------|------|-------------|
-| `identifier` | **Sí** | String | Identificador único del pack. **No puede contener puntos (`.`).** Ejemplo válido: `zinko_pack_01`. |
+| `identifier` | **Sí** | String | Identificador único del pack. **No puede contener puntos (`.`).** Ejemplo válido: `znk_pack_01`. |
 | `name` | **Sí** | String | Nombre visible del paquete en WhatsApp. |
 | `publisher` | **Sí** | String | Nombre del autor o entidad que publica el pack. |
 | `tray_image_file` | **Sí** | String | Nombre del archivo de imagen del icono del paquete (ver sección 3). |

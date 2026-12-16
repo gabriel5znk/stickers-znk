@@ -76,11 +76,11 @@ class StickerPackBackupManagerTest {
 
         val originalPack = StickerPack(
             id = "pack_123",
-            identifier = "zinko_pack_test",
+            identifier = "znk_pack_test",
             name = "Pack de Prueba",
-            publisher = "Zinko Studio",
-            publisherEmail = "dev@zinko.com",
-            publisherWebsite = "https://zinko.com",
+            publisher = "ZNK Studio",
+            publisherEmail = "dev@stickersznk.com",
+            publisherWebsite = "https://stickersznk.com",
             isAnimated = true,
             trayImageFile = trayFile,
             stickers = listOf(stickerItem)
@@ -113,7 +113,7 @@ class StickerPackBackupManagerTest {
         zipIn.close()
 
         assertTrue(entryNames.contains(StickerPackBackupManager.MANIFEST_FILE_NAME))
-        assertTrue(entryNames.any { it.contains("tray_zinko_pack_test.png") })
+        assertTrue(entryNames.any { it.contains("tray_znk_pack_test.png") })
         assertTrue(entryNames.any { it.contains("sticker_test_1.webp") })
 
         // 2. Importar desde el ZIP
@@ -131,8 +131,8 @@ class StickerPackBackupManagerTest {
 
         val importedPack = successImport.importedPacks.first()
         assertEquals("Pack de Prueba", importedPack.name)
-        assertEquals("Zinko Studio", importedPack.publisher)
-        assertEquals("dev@zinko.com", importedPack.publisherEmail)
+        assertEquals("ZNK Studio", importedPack.publisher)
+        assertEquals("dev@stickersznk.com", importedPack.publisherEmail)
         assertEquals(true, importedPack.isAnimated)
         assertNotNull(importedPack.trayImageFile)
         assertTrue(importedPack.trayImageFile!!.exists())

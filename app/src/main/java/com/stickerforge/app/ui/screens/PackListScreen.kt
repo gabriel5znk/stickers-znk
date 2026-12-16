@@ -288,7 +288,7 @@ fun PackListScreen(
                             onClick = {
                                 selectedPackIdsForExport = selectedPackIds
                                 selectedPackIds = emptySet()
-                                createZipLauncher.launch("zinko_stickers_backup_${System.currentTimeMillis()}.zip")
+                                createZipLauncher.launch("stickers_znk_backup_${System.currentTimeMillis()}.zip")
                             }
                         ) {
                             Icon(
@@ -844,7 +844,7 @@ fun PackListScreen(
     if (showCreateDialog) {
         CreatePackDialog(
             defaultName = "Pack ${uiState.packs.size + 1}",
-            defaultPublisher = "Zinko Stickers",
+            defaultPublisher = "Stickers ZNK",
             onDismiss = { showCreateDialog = false },
             onConfirm = { name, publisher, isAnimated, maxDurationMs ->
                 showCreateDialog = false
@@ -872,7 +872,7 @@ fun PackListScreen(
             onDismiss = { showExportBackupDialog = false },
             onConfirmExport = {
                 showExportBackupDialog = false
-                createZipLauncher.launch("zinko_stickers_backup_${System.currentTimeMillis()}.zip")
+                createZipLauncher.launch("stickers_znk_backup_${System.currentTimeMillis()}.zip")
             }
         )
     }
@@ -1459,7 +1459,7 @@ fun EmptyPacksResultView(
 @Composable
 fun CreatePackDialog(
     defaultName: String,
-    defaultPublisher: String = "Zinko Stickers",
+    defaultPublisher: String = "Stickers ZNK",
     onDismiss: () -> Unit,
     onConfirm: (name: String, publisher: String, isAnimated: Boolean, maxDurationMs: Long) -> Unit
 ) {

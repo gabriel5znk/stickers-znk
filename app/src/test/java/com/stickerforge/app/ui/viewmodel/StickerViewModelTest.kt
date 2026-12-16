@@ -93,11 +93,11 @@ class StickerViewModelTest {
         viewModel.createNewPack("Pack Dos", publisher = "Autor B", isAnimated = false)
         val id2 = viewModel.uiState.value.activePack.id
 
-        viewModel.batchUpdatePacks(setOf(id1, id2), newName = null, newPublisher = "Zinko Batch")
+        viewModel.batchUpdatePacks(setOf(id1, id2), newName = null, newPublisher = "ZNK Batch")
         val updated = viewModel.uiState.value.packs
         assertEquals("Pack Uno", updated.first { it.id == id1 }.name)
-        assertEquals("Zinko Batch", updated.first { it.id == id1 }.publisher)
-        assertEquals("Zinko Batch", updated.first { it.id == id2 }.publisher)
+        assertEquals("ZNK Batch", updated.first { it.id == id1 }.publisher)
+        assertEquals("ZNK Batch", updated.first { it.id == id2 }.publisher)
 
         viewModel.deletePacks(setOf(id1, id2))
         assertTrue(viewModel.uiState.value.packs.isEmpty())
@@ -182,10 +182,10 @@ class StickerViewModelTest {
 
     @Test
     fun testPackPublisherCustomization() {
-        viewModel.createNewPack("Pack Personalizado", publisher = "Artista Zinko", isAnimated = false)
+        viewModel.createNewPack("Pack Personalizado", publisher = "Artista ZNK", isAnimated = false)
         val pack = viewModel.uiState.value.activePack
         assertEquals("Pack Personalizado", pack.name)
-        assertEquals("Artista Zinko", pack.publisher)
+        assertEquals("Artista ZNK", pack.publisher)
 
         viewModel.updatePackDetails(pack.id, "Pack Renombrado", "Nuevo Artista")
         val updatedPack = viewModel.uiState.value.activePack

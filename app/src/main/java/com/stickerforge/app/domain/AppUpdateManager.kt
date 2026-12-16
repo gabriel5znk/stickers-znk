@@ -24,7 +24,7 @@ data class AppUpdateInfo(
 
 object AppUpdateManager {
     const val GITHUB_OWNER = "gabriel5znk"
-    const val GITHUB_REPO = "zinko-stickers"
+    const val GITHUB_REPO = "stickers-znk"
     private const val GITHUB_LATEST_RELEASE_URL =
         "https://api.github.com/repos/$GITHUB_OWNER/$GITHUB_REPO/releases/latest"
 
@@ -121,7 +121,7 @@ object AppUpdateManager {
                 instanceFollowRedirects = true
                 setRequestProperty("Accept", "application/vnd.github.v3+json")
                 setRequestProperty("Cache-Control", "no-cache")
-                setRequestProperty("User-Agent", "ZinkoStickers-Android-App")
+                setRequestProperty("User-Agent", "StickersZNK-Android-App")
             }
 
             val responseCode = connection.responseCode
@@ -168,7 +168,7 @@ object AppUpdateManager {
                 connection = url.openConnection() as HttpURLConnection
                 connection.connectTimeout = TIMEOUT_MS
                 connection.readTimeout = TIMEOUT_MS * 2
-                connection.setRequestProperty("User-Agent", "ZinkoStickers-Android-App")
+                connection.setRequestProperty("User-Agent", "StickersZNK-Android-App")
                 connection.instanceFollowRedirects = false
 
                 val status = connection.responseCode

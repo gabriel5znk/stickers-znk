@@ -1,0 +1,94 @@
+name: VirusTotal APK Scan on Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to scan (e.g. v1.5.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  scan-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          TAG="${INPUT_TAG:-$EVENT_TAG}"
+          if [ -z "$TAG" ]; then
+            echo "No release tag found."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Download release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          mkdir -p /tmp/vt-scan
+          gh release download "$TAG" --pattern "*.apk" --dir /tmp/vt-scan --clobber
+          APK_FILE=$(find /tmp/vt-scan -maxdepth 1 -name "*.apk" | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "No APK asset found in release $TAG."
+            exit 0
+          fi
+          SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
+          echo "APK_FILE=$APK_FILE" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$SHA256" >> "$GITHUB_ENV"
+          echo "VT_URL=https://www.virustotal.com/gui/file/$SHA256" >> "$GITHUB_ENV"
+
+      - name: Submit APK to VirusTotal (if VT_API_KEY is configured)
+        if: env.APK_FILE != ''
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          if [ -z "$VT_API_KEY" ]; then
+            echo "::warning::VT_API_KEY secret is not configured. Skipping VirusTotal upload."
+            exit 0
+          fi
+
+          FILE_SIZE=$(stat -c%s "$APK_FILE")
+          if [ "$FILE_SIZE" -gt 33554432 ]; then
+            UPLOAD_URL=$(curl -sS -H "x-apikey: $VT_API_KEY" \
+              "https://www.virustotal.com/api/v3/files/upload_url" | jq -r '.data')
+          else
+            UPLOAD_URL="https://www.virustotal.com/api/v3/files"
+          fi
+
+          HTTP_CODE=$(curl -sS -o /tmp/vt-response.json -w "%{http_code}" \
+            -H "x-apikey: $VT_API_KEY" \
+            -F "file=@$APK_FILE" \
+            "$UPLOAD_URL")
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::warning::VirusTotal upload returned HTTP $HTTP_CODE."
+            exit 0
+          fi
+
+          echo "VirusTotal scan submitted successfully: $VT_URL"
+
+      - name: Append SHA-256 and VirusTotal link to GitHub Release
+        if: env.APK_SHA256 != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          CURRENT_BODY=$(gh release view "$TAG" --json body -q .body)
+          if echo "$CURRENT_BODY" | grep -q "$VT_URL"; then
+            echo "VirusTotal link already present in release notes."
+            exit 0
+          fi
+
+          NEW_SECTION=$(printf "\n\n---\n### Security Verification\n- **APK SHA-256**: \`%s\`\n- **VirusTotal Report**: %s\n" "$APK_SHA256" "$VT_URL")
+          UPDATED_BODY="${CURRENT_BODY}${NEW_SECTION}"
+          gh release edit "$TAG" --notes "$UPDATED_BODY"

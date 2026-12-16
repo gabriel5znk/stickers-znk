@@ -8,7 +8,7 @@ data class StickerPack(
     val id: String = UUID.randomUUID().toString(),
     val identifier: String = sanitizeIdentifier(id),
     val name: String = "Mi Pack de Stickers",
-    val publisher: String = "Zinko Stickers",
+    val publisher: String = "Stickers ZNK",
     val publisherEmail: String = "",
     val publisherWebsite: String = "",
     val privacyPolicyWebsite: String = "",
@@ -120,7 +120,7 @@ data class StickerPack(
                 .replace("-", "_")
                 .replace(" ", "_")
                 .filter { it.isLetterOrDigit() || it == '_' }
-            return if (clean.startsWith("zinko_pack_")) clean else "zinko_pack_${clean.take(16)}"
+            return if (clean.startsWith("znk_pack_") || clean.startsWith("zinko_pack_")) clean else "znk_pack_${clean.take(16)}"
         }
     }
 }

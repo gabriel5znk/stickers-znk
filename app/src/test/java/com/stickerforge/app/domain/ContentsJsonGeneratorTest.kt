@@ -54,20 +54,20 @@ class ContentsJsonGeneratorTest {
 
         val pack = StickerPack(
             id = "test_uuid_123",
-            identifier = "zinko_pack_test",
+            identifier = "znk_pack_test",
             name = "Pack Oficial",
-            publisher = "Zinko Stickers",
+            publisher = "Stickers ZNK",
             stickers = stickers
         )
 
         val json = ContentsJsonGenerator.generateContentsJson(pack)
 
         // Verificaciones de estructura
-        assertTrue("Debe contener identifier", json.contains("\"identifier\": \"zinko_pack_test\""))
-        assertFalse("No debe contener puntos en identifier", json.contains("\"identifier\": \"zinko.pack"))
+        assertTrue("Debe contener identifier", json.contains("\"identifier\": \"znk_pack_test\""))
+        assertFalse("No debe contener puntos en identifier", json.contains("\"identifier\": \"znk.pack"))
         assertTrue("Debe contener name", json.contains("\"name\": \"Pack Oficial\""))
-        assertTrue("Debe contener publisher", json.contains("\"publisher\": \"Zinko Stickers\""))
-        assertTrue("Debe contener tray_image_file", json.contains("\"tray_image_file\": \"tray_zinko_pack_test.png\""))
+        assertTrue("Debe contener publisher", json.contains("\"publisher\": \"Stickers ZNK\""))
+        assertTrue("Debe contener tray_image_file", json.contains("\"tray_image_file\": \"tray_znk_pack_test.png\""))
         assertTrue("Debe contener image_data_version", json.contains("\"image_data_version\": \"1\""))
 
         // Verificaciones de stickers y metadatos
@@ -88,7 +88,7 @@ class ContentsJsonGeneratorTest {
         val sanitizedWithSpaces = StickerPack.sanitizeIdentifier("pack con espacios y mayusculas")
         assertFalse("No debe contener espacios", sanitizedWithSpaces.contains(" "))
 
-        assertTrue("Debe iniciar con zinko_pack_", sanitizedWithDots.startsWith("zinko_pack_"))
+        assertTrue("Debe iniciar con znk_pack_", sanitizedWithDots.startsWith("znk_pack_"))
     }
 
     @Test
@@ -100,7 +100,7 @@ class ContentsJsonGeneratorTest {
         )
 
         val pack = StickerPack(
-            identifier = "zinko_pack_valid",
+            identifier = "znk_pack_valid",
             stickers = stickersWithoutEmojis
         )
 

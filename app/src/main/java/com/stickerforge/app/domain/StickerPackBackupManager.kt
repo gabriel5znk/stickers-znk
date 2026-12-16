@@ -50,7 +50,7 @@ object StickerPackBackupManager {
 
     const val MANIFEST_FILE_NAME = "manifest.json"
     const val FORMAT_VERSION = 1
-    const val APP_IDENTIFIER = "Zinko Stickers"
+    const val APP_IDENTIFIER = "Stickers ZNK"
 
     var fileUriProvider: (Context, File) -> Uri = { context, file ->
         try {
@@ -262,7 +262,7 @@ object StickerPackBackupManager {
             // 2. Localizar y validar manifest.json
             val manifestFile = File(tempImportDir, MANIFEST_FILE_NAME)
             if (!manifestFile.exists()) {
-                return BackupImportResult.Error("El archivo seleccionado no es un respaldo valido de Zinko Stickers (falta manifest.json).")
+                return BackupImportResult.Error("El archivo seleccionado no es un respaldo valido de Stickers ZNK (falta manifest.json).")
             }
 
             val manifestContent = manifestFile.readText(Charsets.UTF_8)
@@ -282,7 +282,7 @@ object StickerPackBackupManager {
                 val rawId = packObj.optString("id", UUID.randomUUID().toString())
                 var identifier = packObj.optString("identifier", StickerPack.sanitizeIdentifier(rawId))
                 val name = packObj.optString("name", "Pack Importado")
-                val publisher = packObj.optString("publisher", "Zinko Stickers")
+                val publisher = packObj.optString("publisher", "Stickers ZNK")
                 val publisherEmail = packObj.optString("publisher_email", "")
                 val publisherWebsite = packObj.optString("publisher_website", "")
                 val privacyPolicy = packObj.optString("privacy_policy_website", "")

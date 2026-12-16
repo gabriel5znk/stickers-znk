@@ -1,6 +1,6 @@
 {
-  "name": "Zinko Stickers",
-  "short_name": "Zinko Stickers",
+  "name": "Stickers ZNK",
+  "short_name": "Stickers ZNK",
   "icons": [
     { "src": "./assets/favicon.ico", "type": "image/x-icon", "sizes": "16x16 32x32" },
     { "src": "./assets/icon-192.png", "type": "image/png", "sizes": "192x192" },
