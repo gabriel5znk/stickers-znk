@@ -83,6 +83,11 @@ class StickerPackRepository(
                     sObj.put("is_placeholder", sticker.isPlaceholder)
                     sObj.put("name", sticker.name)
                     sObj.put("accessibility_text", sticker.accessibilityText)
+                    if (!sticker.isPlaceholder && sticker.soundFile != null) {
+                        sObj.put("sound_file_path", sticker.soundFile.absolutePath)
+                        sObj.put("sound_duration_ms", sticker.soundDurationMs)
+                        sObj.put("sound_size_bytes", sticker.soundSizeBytes)
+                    }
 
                     val emojisArray = JSONArray()
                     for (emoji in sticker.emojis) {
@@ -195,6 +200,14 @@ class StickerPackRepository(
                         val sIsPlaceholder = sObj.optBoolean("is_placeholder", false)
                         val sName = sObj.optString("name", "")
                         val accessibilityText = sObj.optString("accessibility_text", "")
+                        val soundFilePath = sObj.optString("sound_file_path", "")
+                        val soundFile = if (!sIsPlaceholder && soundFilePath.isNotBlank()) {
+                            File(soundFilePath).takeIf { it.exists() && it.length() > 0L }
+                        } else {
+                            null
+                        }
+                        val soundDurationMs = if (soundFile != null) sObj.optLong("sound_duration_ms", 0L).coerceAtLeast(0L) else 0L
+                        val soundSizeBytes = if (soundFile != null) sObj.optLong("sound_size_bytes", soundFile.length()).coerceAtLeast(0L) else 0L
 
                         val emojisArray = sObj.optJSONArray("emojis") ?: JSONArray()
                         val emojis = mutableListOf<String>()
@@ -237,7 +250,10 @@ class StickerPackRepository(
                                 isPlaceholder = sIsPlaceholder,
                                 name = sName,
                                 emojis = emojis,
-                                accessibilityText = accessibilityText
+                                accessibilityText = accessibilityText,
+                                soundFile = soundFile,
+                                soundDurationMs = soundDurationMs,
+                                soundSizeBytes = soundSizeBytes
                             )
                         )
                     }

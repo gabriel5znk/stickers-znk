@@ -22,6 +22,7 @@
   - Resolucion fija: 512x512 pixeles con canal alfa transparente.
   - Peso por archivo estatico: Menos de 100 KB por sticker (margen de 98 KB).
   - Peso por archivo animado: Menos de 500 KB oficial (margen estricto de seguridad: < 485 KB).
+  - Stickers con audio (opcional por sticker, WhatsApp Android >= 2.26.48.10): <= 256 KB, <= 10s (margen seguro 9.6s), mono, `.m4a` (AAC-LC con marca `ftyp` normalizada a `"M4A "` y sin `edts`/`elst`) o `.opus` (Ogg/Opus sin huecos de granule). Ver `WhatsApp_Pack_Requirements.md`.
   - Duracion de stickers animados: Maximo 9.6 segundos (`MAX_WHATSAPP_DURATION_MS = 9600L`).
   - Cadencia y fluidez de animacion: Entre 60 ms y 110 ms por fotograma (>= 9.1 FPS a 16.6 FPS; nunca degradar a 200-300 ms modo diapositivas). Maximo 70 fotogramas reales (`MAX_STICKER_FRAMES = 70`).
   - Tamano del paquete: Minimo 3 y maximo 30 stickers por paquete.

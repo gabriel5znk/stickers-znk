@@ -29,18 +29,19 @@ class StickerContentProviderConstantsTest {
         assertEquals("sticker_file_name", StickerContentProviderConstants.STICKER_FILE_NAME_IN_QUERY)
         assertEquals("sticker_emoji", StickerContentProviderConstants.STICKER_FILE_EMOJI_IN_QUERY)
         assertEquals("sticker_accessibility_text", StickerContentProviderConstants.STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY)
+        assertEquals("sticker_sound_file_name", StickerContentProviderConstants.STICKER_SOUND_FILE_NAME_IN_QUERY)
     }
 
     @Test
-    fun `test columns array contains all 13 metadata keys and 3 sticker keys`() {
+    fun `test columns array contains all 13 metadata keys and 4 sticker keys`() {
         assertEquals(13, StickerContentProviderConstants.METADATA_COLUMNS.size)
         assertTrue(StickerContentProviderConstants.METADATA_COLUMNS.contains("sticker_pack_identifier"))
         assertTrue(StickerContentProviderConstants.METADATA_COLUMNS.contains("sticker_pack_name"))
         assertTrue(StickerContentProviderConstants.METADATA_COLUMNS.contains("animated_sticker_pack"))
 
-        assertEquals(3, StickerContentProviderConstants.STICKERS_COLUMNS.size)
+        assertEquals(4, StickerContentProviderConstants.STICKERS_COLUMNS.size)
         assertArrayEquals(
-            arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text"),
+            arrayOf("sticker_file_name", "sticker_emoji", "sticker_accessibility_text", "sticker_sound_file_name"),
             StickerContentProviderConstants.STICKERS_COLUMNS
         )
     }

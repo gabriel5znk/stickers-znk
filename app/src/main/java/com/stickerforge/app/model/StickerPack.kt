@@ -41,6 +41,12 @@ data class StickerPack(
     val placeholderCount: Int
         get() = stickers.count { it.isPlaceholder }
 
+    val stickersWithSoundCount: Int
+        get() = stickers.count { it.hasSound }
+
+    val hasAnySound: Boolean
+        get() = stickersWithSoundCount > 0
+
     val canExportCount: Boolean
         get() = stickers.size in 3..30
 

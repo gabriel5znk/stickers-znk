@@ -779,6 +779,44 @@ object AnimatedWebpEncoder {
     }
 
     /**
+     * Lee la duracion total exacta en milisegundos de un WebP animado sumando los campos de duracion
+     * (24-bit little-endian) de cada chunk ANMF. Retorna 0L si no es un WebP animado valido.
+     */
+    fun readAnimatedWebpDurationMs(webpFile: File): Long {
+        if (!webpFile.exists() || webpFile.length() < 12L) return 0L
+        return try {
+            val bytes = webpFile.readBytes()
+            if (bytes.size < 12 ||
+                String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+                String(bytes, 8, 4, Charsets.US_ASCII) != "WEBP"
+            ) {
+                return 0L
+            }
+            var totalMs = 0L
+            var offset = 12
+            while (offset + 8 <= bytes.size) {
+                val fourCc = String(bytes, offset, 4, Charsets.US_ASCII)
+                val chunkSize = readUInt32LE(bytes, offset + 4)
+                if (chunkSize < 0) break
+                val paddedSize = chunkSize + (chunkSize and 1)
+                if (fourCc == "ANMF" && offset + 8 + 16 <= bytes.size) {
+                    val dOffset = offset + 8 + 12
+                    val frameDurationMs = (bytes[dOffset].toInt() and 0xFF) or
+                        ((bytes[dOffset + 1].toInt() and 0xFF) shl 8) or
+                        ((bytes[dOffset + 2].toInt() and 0xFF) shl 16)
+                    totalMs += frameDurationMs.toLong()
+                }
+                val next = offset + 8 + paddedSize
+                if (next <= offset || next > bytes.size) break
+                offset = next
+            }
+            totalMs
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    /**
      * Extrae todos los fotogramas y la cadencia de tiempo de un archivo WebP animado (chunks RIFF / VP8X / ANMF).
      * Reconstruye de forma transparente cada cuadro compuesto con sus metodos de mezcla y descarte.
      */

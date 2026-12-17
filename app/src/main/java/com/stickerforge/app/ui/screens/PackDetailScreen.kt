@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.font.FontFamily
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.platform.LocalClipboardManager
+import com.stickerforge.app.ui.components.StickerAudioDialog
 import com.stickerforge.app.ui.components.StickerMetadataDialog
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -159,13 +162,22 @@ fun PackDetailScreen(
     var showAddAnimatedOptionsDialog by remember { mutableStateOf(false) }
     var showAddStaticOptionsDialog by remember { mutableStateOf(false) }
     var pendingSpeedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
+    var pendingKeepAudio by remember { mutableStateOf(false) }
+    var stickerIdForAudio by remember { mutableStateOf<String?>(null) }
 
     // Multi-image photo picker (permite seleccionar hasta 30 de una sola vez)
     val multiImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 30)
     ) { uris ->
         if (uris.isNotEmpty()) {
-            viewModel.addImagesToActivePack(context.contentResolver, context, uris, pendingSpeedConfig)
+            viewModel.addImagesToActivePack(
+                context.contentResolver,
+                context,
+                uris,
+                pendingSpeedConfig,
+                keepAudio = pendingKeepAudio
+            )
+            pendingKeepAudio = false
         }
     }
 
@@ -194,6 +206,13 @@ fun PackDetailScreen(
         uiState.warningMessage?.let { warning ->
             snackbarHostState.showSnackbar(warning)
             viewModel.dismissWarning()
+        }
+    }
+
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.dismissStatusMessage()
         }
     }
 
@@ -392,6 +411,9 @@ fun PackDetailScreen(
                     onEditMetadata = { sticker ->
                         viewModel.startEditingMetadata(sticker)
                     },
+                    onEditAudio = { sticker ->
+                        stickerIdForAudio = sticker.id
+                    },
                     onMoveSticker = { sticker ->
                         viewModel.startMovingSticker(sticker)
                     },
@@ -475,6 +497,28 @@ fun PackDetailScreen(
             },
             containerColor = SurfaceDark
         )
+    }
+
+    // Dialogo de gestion de audio del sticker
+    stickerIdForAudio?.let { targetId ->
+        val currentSticker = activePack.stickers.firstOrNull { it.id == targetId }
+        if (currentSticker != null) {
+            StickerAudioDialog(
+                stickerItem = currentSticker,
+                onDismiss = { stickerIdForAudio = null },
+                onAttachAudio = { audioUri ->
+                    viewModel.attachAudioToSticker(context, currentSticker.id, audioUri)
+                },
+                onRemoveAudio = {
+                    viewModel.removeAudioFromSticker(currentSticker.id)
+                },
+                onDownloadOriginalAudio = {
+                    viewModel.attachOriginalAudioFromSourceUrl(context, currentSticker.id)
+                }
+            )
+        } else {
+            stickerIdForAudio = null
+        }
     }
 
     // Dialogo de edicion de metadatos y emojis del sticker
@@ -567,9 +611,9 @@ fun PackDetailScreen(
             isAnimatedPack = activePack.isAnimated,
             packMaxDurationMs = activePack.effectiveMaxDurationMs,
             onDismiss = { showUrlImportDialog = false },
-            onImport = { url, speedConfig ->
+            onImport = { url, speedConfig, keepAudio ->
                 showUrlImportDialog = false
-                viewModel.addUrlMediaToActivePack(context, url, speedConfig)
+                viewModel.addUrlMediaToActivePack(context, url, speedConfig, keepAudio = keepAudio)
             }
         )
     }
@@ -579,8 +623,9 @@ fun PackDetailScreen(
             packName = activePack.name,
             packMaxDurationMs = activePack.effectiveMaxDurationMs,
             onDismiss = { showAddAnimatedOptionsDialog = false },
-            onPickGallery = { config ->
+            onPickGallery = { config, keepAudio ->
                 pendingSpeedConfig = config
+                pendingKeepAudio = keepAudio
                 multiImagePicker.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                 )
@@ -684,6 +729,7 @@ fun PackStickersGrid(
     pack: StickerPack,
     onEditSticker: (PackStickerItem) -> Unit,
     onEditMetadata: (PackStickerItem) -> Unit,
+    onEditAudio: (PackStickerItem) -> Unit,
     onMoveSticker: (PackStickerItem) -> Unit,
     onDeleteSticker: (String) -> Unit,
     onAddMore: () -> Unit,
@@ -712,6 +758,7 @@ fun PackStickersGrid(
                     stickerItem = stickerItem,
                     onEditCrop = { onEditSticker(stickerItem) },
                     onEditMetadata = { onEditMetadata(stickerItem) },
+                    onEditAudio = { onEditAudio(stickerItem) },
                     onMove = { onMoveSticker(stickerItem) },
                     onDelete = { onDeleteSticker(stickerItem.id) }
                 )
@@ -917,6 +964,7 @@ fun StickerGridCard(
     stickerItem: PackStickerItem,
     onEditCrop: () -> Unit,
     onEditMetadata: () -> Unit,
+    onEditAudio: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -975,6 +1023,26 @@ fun StickerGridCard(
                     )
                 }
 
+                // Insignia discreta de audio si el sticker tiene sonido
+                if (stickerItem.hasSound) {
+                    Surface(
+                        color = SurfaceDark.copy(alpha = 0.85f),
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = tr("Tiene audio", "Has audio"),
+                            tint = EmeraldLight,
+                            modifier = Modifier
+                                .padding(3.dp)
+                                .size(11.dp)
+                        )
+                    }
+                }
+
                 // Insignia de emojis asignados o aviso en esquina superior
                 if (stickerItem.emojis.isNotEmpty()) {
                     Surface(
@@ -1027,13 +1095,13 @@ fun StickerGridCard(
                 }
 
                 IconButton(
-                    onClick = onEditMetadata,
+                    onClick = onEditAudio,
                     modifier = Modifier.size(26.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Label,
-                        contentDescription = tr("Editar emojis y palabras clave", "Edit emojis & keywords"),
-                        tint = EmeraldLight,
+                        imageVector = if (stickerItem.hasSound) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        contentDescription = tr("Gestionar audio", "Manage audio"),
+                        tint = if (stickerItem.hasSound) EmeraldLight else TextSecondary,
                         modifier = Modifier.size(14.dp)
                     )
                 }
@@ -1320,10 +1388,11 @@ fun UrlMediaImportDialog(
     isAnimatedPack: Boolean,
     packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     onDismiss: () -> Unit,
-    onImport: (url: String, speedConfig: VideoSpeedConfig) -> Unit
+    onImport: (url: String, speedConfig: VideoSpeedConfig, keepAudio: Boolean) -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
     var urlText by remember { mutableStateOf("") }
+    var keepAudio by remember { mutableStateOf(false) }
     var showDurationInfoDialog by remember { mutableStateOf(false) }
     val detectedPlatform = remember(urlText) {
         UniversalMediaResolver.detectPlatform(urlText.trim())
@@ -1498,13 +1567,37 @@ fun UrlMediaImportDialog(
                     }
                 }
 
+                if (isAnimatedPack) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { keepAudio = !keepAudio }
+                            .padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = keepAudio,
+                            onCheckedChange = { keepAudio = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = EmeraldPrimary,
+                                uncheckedColor = TextSecondary
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr("Conservar audio del video", "Keep video audio"),
+                            color = TextPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     if (urlText.isNotBlank()) {
-                        onImport(urlText.trim(), VideoSpeedConfig())
+                        onImport(urlText.trim(), VideoSpeedConfig(), keepAudio)
                     }
                 },
                 enabled = urlText.isNotBlank(),
@@ -1531,12 +1624,13 @@ fun AddAnimatedMediaOptionsDialog(
     packName: String = tr("Paquete", "Pack"),
     packMaxDurationMs: Long = VideoSpeedConfig.MAX_WHATSAPP_DURATION_MS,
     onDismiss: () -> Unit,
-    onPickGallery: (VideoSpeedConfig) -> Unit,
+    onPickGallery: (VideoSpeedConfig, Boolean) -> Unit,
     onImportUrl: () -> Unit,
     onImportTwitter: (() -> Unit)? = null,
     onImportTikTok: (() -> Unit)? = null
 ) {
     val handleImportUrl = onImportUrl
+    var keepVideoAudio by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1560,7 +1654,7 @@ fun AddAnimatedMediaOptionsDialog(
                         .fillMaxWidth()
                         .clickable {
                             onDismiss()
-                            onPickGallery(VideoSpeedConfig())
+                            onPickGallery(VideoSpeedConfig(), keepVideoAudio)
                         }
                 ) {
                     Row(
@@ -1574,7 +1668,7 @@ fun AddAnimatedMediaOptionsDialog(
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(14.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = tr("Elegir de la galeria", "Choose from gallery"),
                                 fontWeight = FontWeight.Bold,
@@ -1585,6 +1679,24 @@ fun AddAnimatedMediaOptionsDialog(
                                 text = tr("Selecciona videos o GIFs descargados", "Select downloaded videos or GIFs"),
                                 color = TextSecondary,
                                 fontSize = 12.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FilterChip(
+                                selected = keepVideoAudio,
+                                onClick = { keepVideoAudio = !keepVideoAudio },
+                                label = {
+                                    Text(
+                                        text = if (keepVideoAudio) tr("Con audio del video", "Keep video audio") else tr("Sin audio", "No audio"),
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (keepVideoAudio) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             )
                         }
                     }
@@ -1755,7 +1867,7 @@ fun TwitterImportDialog(
     UrlMediaImportDialog(
         isAnimatedPack = true,
         onDismiss = onDismiss,
-        onImport = { url, _ -> onImport(url) }
+        onImport = { url, _, _ -> onImport(url) }
     )
 }
 
@@ -1768,7 +1880,7 @@ fun TikTokImportDialog(
     UrlMediaImportDialog(
         isAnimatedPack = isAnimatedPack,
         onDismiss = onDismiss,
-        onImport = { url, _ -> onImport(url) }
+        onImport = { url, _, _ -> onImport(url) }
     )
 }
 

@@ -36,10 +36,16 @@ object ContentsJsonGenerator {
             val emojisJson = emojisList.joinToString(separator = ", ") { "\"${escapeJson(it)}\"" }
             val accessibilityText = stickerItem.effectiveSearchKeywords.take(125)
 
+            val soundFileName = stickerItem.soundFileName
             sb.append("        {\n")
             sb.append("          \"image_file\": \"${escapeJson(fileName)}\",\n")
             sb.append("          \"emojis\": [$emojisJson],\n")
-            sb.append("          \"accessibility_text\": \"${escapeJson(accessibilityText)}\"\n")
+            if (soundFileName != null) {
+                sb.append("          \"accessibility_text\": \"${escapeJson(accessibilityText)}\",\n")
+                sb.append("          \"sound_file\": \"${escapeJson(soundFileName)}\"\n")
+            } else {
+                sb.append("          \"accessibility_text\": \"${escapeJson(accessibilityText)}\"\n")
+            }
             if (index < pack.stickers.size - 1) {
                 sb.append("        },\n")
             } else {

@@ -27,6 +27,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,12 +76,13 @@ fun ShareTargetPackDialog(
     sortOption: PackSortOption = PackSortOption.CREATED_DESC,
     onSelectSortOption: (PackSortOption) -> Unit = {},
     onDismiss: () -> Unit,
-    onSelectPack: (targetPackId: String) -> Unit,
-    onCreatePackAndImport: (name: String, isAnimated: Boolean) -> Unit
+    onSelectPack: (targetPackId: String, keepAudio: Boolean) -> Unit,
+    onCreatePackAndImport: (name: String, isAnimated: Boolean, keepAudio: Boolean) -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
     var newPackName by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
+    var keepAudio by remember { mutableStateOf(false) }
 
     // Determinar si el payload requiere paquete animado
     val isLikelyVideo = when (payload) {
@@ -129,7 +132,7 @@ fun ShareTargetPackDialog(
                     onClick = {
                         val nameToUse = newPackName.trim().ifEmpty { tr("Nuevo Pack", "New Pack") }
                         showCreateDialog = false
-                        onCreatePackAndImport(nameToUse, createAsAnimated)
+                        onCreatePackAndImport(nameToUse, createAsAnimated, keepAudio)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
                 ) {
@@ -172,6 +175,31 @@ fun ShareTargetPackDialog(
                     fontSize = 13.sp,
                     color = TextSecondary
                 )
+
+                if (isLikelyVideo) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { keepAudio = !keepAudio }
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = keepAudio,
+                            onCheckedChange = { keepAudio = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = EmeraldPrimary,
+                                uncheckedColor = TextSecondary
+                            )
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = tr("Conservar audio original", "Keep original audio"),
+                            color = TextPrimary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -236,7 +264,7 @@ fun ShareTargetPackDialog(
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
                                     .clickable(enabled = !isFull) {
-                                        onSelectPack(pack.id)
+                                        onSelectPack(pack.id, keepAudio)
                                     },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = CardDefaults.cardColors(

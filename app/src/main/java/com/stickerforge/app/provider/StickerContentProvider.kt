@@ -87,6 +87,10 @@ class StickerContentProvider : ContentProvider() {
                     "image/webp"
                 } else if (fileName.endsWith(".png", ignoreCase = true)) {
                     "image/png"
+                } else if (fileName.endsWith(".opus", ignoreCase = true)) {
+                    "audio/ogg"
+                } else if (fileName.endsWith(".m4a", ignoreCase = true)) {
+                    "audio/mp4"
                 } else {
                     "application/octet-stream"
                 }
@@ -116,7 +120,7 @@ class StickerContentProvider : ContentProvider() {
             if (packFile.exists()) {
                 validateCanonicalPath(ctx, packFile)
                 val pfd = ParcelFileDescriptor.open(packFile, ParcelFileDescriptor.MODE_READ_ONLY)
-                return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+                return AssetFileDescriptor(pfd, 0, packFile.length())
             }
 
             // 2. Buscar en directorio de tray icons: files/tray_icons/<fileName>
@@ -124,7 +128,7 @@ class StickerContentProvider : ContentProvider() {
             if (trayFile.exists()) {
                 validateCanonicalPath(ctx, trayFile)
                 val pfd = ParcelFileDescriptor.open(trayFile, ParcelFileDescriptor.MODE_READ_ONLY)
-                return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+                return AssetFileDescriptor(pfd, 0, trayFile.length())
             }
 
             // 3. Buscar en directorio de stickers: files/stickers/<fileName>
@@ -132,7 +136,15 @@ class StickerContentProvider : ContentProvider() {
             if (stickerFile.exists()) {
                 validateCanonicalPath(ctx, stickerFile)
                 val pfd = ParcelFileDescriptor.open(stickerFile, ParcelFileDescriptor.MODE_READ_ONLY)
-                return AssetFileDescriptor(pfd, 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+                return AssetFileDescriptor(pfd, 0, stickerFile.length())
+            }
+
+            // 3b. Buscar en directorio de audios de stickers: files/sticker_sounds/<fileName>
+            val soundFile = File(ctx.filesDir, "sticker_sounds/$fileName")
+            if (soundFile.exists()) {
+                validateCanonicalPath(ctx, soundFile)
+                val pfd = ParcelFileDescriptor.open(soundFile, ParcelFileDescriptor.MODE_READ_ONLY)
+                return AssetFileDescriptor(pfd, 0, soundFile.length())
             }
 
             // 4. Fallback: Asset predeterminado del logo de la app si es solicitado como icono
@@ -190,7 +202,8 @@ class StickerContentProvider : ContentProvider() {
                 val fileName = sticker.processedSticker.file.name
                 val emojisString = sticker.emojis.take(3).joinToString(",")
                 val accessibilityText = sticker.effectiveSearchKeywords
-                val row = arrayOf<Any?>(fileName, emojisString, accessibilityText)
+                val soundFileName = sticker.soundFileName
+                val row = arrayOf<Any?>(fileName, emojisString, accessibilityText, soundFileName)
                 cursor.addRow(row)
             }
         }

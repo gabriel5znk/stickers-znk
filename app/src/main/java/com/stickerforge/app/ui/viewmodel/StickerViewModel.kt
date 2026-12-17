@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.stickerforge.app.data.StickerPackRepository
 import com.stickerforge.app.domain.ContentsJsonGenerator
 import com.stickerforge.app.domain.DiagnosticLogger
+import com.stickerforge.app.domain.NoAudioTrackException
+import com.stickerforge.app.domain.StickerAudioProcessor
 import com.stickerforge.app.domain.ExportResult
 import com.stickerforge.app.domain.BackupExportResult
 import com.stickerforge.app.domain.BackupImportResult
@@ -377,7 +379,8 @@ class StickerViewModel(
         contentResolver: ContentResolver,
         context: Context,
         uris: List<Uri>,
-        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
+        keepAudio: Boolean = false
     ) {
         if (uris.isEmpty()) return
         if (_uiState.value.isProcessing) {
@@ -474,13 +477,29 @@ class StickerViewModel(
                     )
                     if (processed != null) {
                         val baseFile = preserveMediaSourceFile(context, uri, processed.file, isAnim)
+                        val extractedAudio = if (keepAudio && isAnim) {
+                            val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
+                                .readAnimatedWebpDurationMs(processed.file)
+                                .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                                ?: activePack.effectiveMaxDurationMs
+                            StickerAudioProcessor.processAudioFromUri(
+                                context = context,
+                                sourceUri = uri,
+                                maxDurationMs = exactStickerDurationMs
+                            ).getOrNull()
+                        } else {
+                            null
+                        }
 
                         processedItems.add(
                             PackStickerItem(
                                 sourceUri = if (baseFile != null && baseFile.exists()) Uri.fromFile(baseFile) else uri,
                                 processedSticker = processed,
                                 cropParams = defaultCrop,
-                                isAnimated = isAnim
+                                isAnimated = isAnim,
+                                soundFile = extractedAudio?.file,
+                                soundDurationMs = extractedAudio?.durationMs ?: 0L,
+                                soundSizeBytes = extractedAudio?.sizeBytes ?: 0L
                             )
                         )
                     }
@@ -517,6 +536,7 @@ class StickerViewModel(
         context: Context,
         url: String,
         speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
+        keepAudio: Boolean = false,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -592,6 +612,19 @@ class StickerViewModel(
                         }
                     }.trim().take(125)
 
+                    val extractedAudio = if (keepAudio && willBeAnimated) {
+                        val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
+                            .readAnimatedWebpDurationMs(processed.file)
+                            .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                            ?: currentPack.effectiveMaxDurationMs
+                        StickerAudioProcessor.processAudioFromUri(
+                            context = context,
+                            sourceUri = Uri.fromFile(mediaResult.file),
+                            maxDurationMs = exactStickerDurationMs
+                        ).getOrNull()
+                    } else {
+                        null
+                    }
                     val baseFile = withContext(Dispatchers.IO) {
                         preserveMediaSourceFile(context, Uri.fromFile(mediaResult.file), processed.file, willBeAnimated)
                     }
@@ -603,7 +636,10 @@ class StickerViewModel(
                         isAnimated = willBeAnimated,
                         name = defaultName,
                         emojis = listOf(mediaResult.defaultEmoji),
-                        accessibilityText = defaultAccessibility
+                        accessibilityText = defaultAccessibility,
+                        soundFile = extractedAudio?.file,
+                        soundDurationMs = extractedAudio?.durationMs ?: 0L,
+                        soundSizeBytes = extractedAudio?.sizeBytes ?: 0L
                     )
 
                     _uiState.update { state ->
@@ -923,7 +959,8 @@ class StickerViewModel(
         context: Context,
         targetPackId: String,
         uris: List<Uri>,
-        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
+        keepAudio: Boolean = false
     ) {
         if (uris.isEmpty()) return
         if (_uiState.value.isProcessing) {
@@ -990,13 +1027,28 @@ class StickerViewModel(
                     )
                     if (processed != null) {
                         val baseFile = preserveMediaSourceFile(context, uri, processed.file, isAnim)
-
+                        val extractedAudio = if (keepAudio && isAnim) {
+                            val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
+                                .readAnimatedWebpDurationMs(processed.file)
+                                .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                                ?: pack.effectiveMaxDurationMs
+                            StickerAudioProcessor.processAudioFromUri(
+                                context = context,
+                                sourceUri = uri,
+                                maxDurationMs = exactStickerDurationMs
+                            ).getOrNull()
+                        } else {
+                            null
+                        }
                         processedItems.add(
                             PackStickerItem(
                                 sourceUri = if (baseFile != null && baseFile.exists()) Uri.fromFile(baseFile) else uri,
                                 processedSticker = processed,
                                 cropParams = defaultCrop,
-                                isAnimated = isAnim
+                                isAnimated = isAnim,
+                                soundFile = extractedAudio?.file,
+                                soundDurationMs = extractedAudio?.durationMs ?: 0L,
+                                soundSizeBytes = extractedAudio?.sizeBytes ?: 0L
                             )
                         )
                     }
@@ -1038,6 +1090,7 @@ class StickerViewModel(
         targetPackId: String,
         url: String,
         speedConfig: VideoSpeedConfig = VideoSpeedConfig(),
+        keepAudio: Boolean = false,
         onSuccess: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
@@ -1121,6 +1174,19 @@ class StickerViewModel(
                         }
                     }.trim().take(125)
 
+                    val extractedAudio = if (keepAudio && willBeAnimated) {
+                        val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
+                            .readAnimatedWebpDurationMs(processed.file)
+                            .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                            ?: pack.effectiveMaxDurationMs
+                        StickerAudioProcessor.processAudioFromUri(
+                            context = context,
+                            sourceUri = Uri.fromFile(mediaResult.file),
+                            maxDurationMs = exactStickerDurationMs
+                        ).getOrNull()
+                    } else {
+                        null
+                    }
                     val baseFile = withContext(Dispatchers.IO) {
                         preserveMediaSourceFile(context, Uri.fromFile(mediaResult.file), processed.file, willBeAnimated)
                     }
@@ -1132,7 +1198,10 @@ class StickerViewModel(
                         isAnimated = willBeAnimated,
                         name = defaultName,
                         emojis = listOf(mediaResult.defaultEmoji),
-                        accessibilityText = defaultAccessibility
+                        accessibilityText = defaultAccessibility,
+                        soundFile = extractedAudio?.file,
+                        soundDurationMs = extractedAudio?.durationMs ?: 0L,
+                        soundSizeBytes = extractedAudio?.sizeBytes ?: 0L
                     )
 
                     _uiState.update { currentState ->
@@ -1989,6 +2058,262 @@ class StickerViewModel(
         }
     }
 
+    fun attachAudioToSticker(context: Context, stickerId: String, audioUri: Uri) {
+        if (_uiState.value.isProcessing) {
+            _uiState.update {
+                it.copy(warningMessage = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait."))
+            }
+            return
+        }
+        val activePack = _uiState.value.activePack
+        val targetSticker = activePack.stickers.firstOrNull { it.id == stickerId } ?: return
+        if (targetSticker.isPlaceholder) return
+
+        _uiState.update {
+            it.copy(
+                isProcessing = true,
+                processingProgress = tr("Procesando audio del sticker...", "Processing sticker audio..."),
+                errorMessage = null
+            )
+        }
+
+        viewModelScope.launch {
+            try {
+                val targetMaxAudioMs = if (targetSticker.isAnimated) {
+                    com.stickerforge.app.domain.AnimatedWebpEncoder
+                        .readAnimatedWebpDurationMs(targetSticker.processedSticker.file)
+                        .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                        ?: StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
+                } else {
+                    StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
+                }
+                val result = StickerAudioProcessor.processAudioFromUri(
+                    context = context,
+                    sourceUri = audioUri,
+                    maxDurationMs = targetMaxAudioMs
+                )
+                result.fold(
+                    onSuccess = { processedAudio ->
+                        val previousSound = targetSticker.soundFile
+                        _uiState.update { state ->
+                            val currentActive = state.activePack
+                            val updatedStickers = currentActive.stickers.map { item ->
+                                if (item.id == stickerId) {
+                                    item.copy(
+                                        soundFile = processedAudio.file,
+                                        soundDurationMs = processedAudio.durationMs,
+                                        soundSizeBytes = processedAudio.sizeBytes
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                            val updatedPack = currentActive.copy(
+                                stickers = updatedStickers,
+                                imageDataVersion = currentActive.nextImageDataVersion(),
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            val updatedPacks = state.packs.map { p ->
+                                if (p.id == updatedPack.id) updatedPack else p
+                            }
+                            val secLabel = String.format(java.util.Locale.US, "%.1fs", processedAudio.durationMs / 1000.0)
+                            val updatedEditing = if (state.editingSticker?.id == stickerId) {
+                                updatedStickers.firstOrNull { it.id == stickerId }
+                            } else {
+                                state.editingSticker
+                            }
+                            state.copy(
+                                isProcessing = false,
+                                processingProgress = "",
+                                packs = updatedPacks,
+                                editingSticker = updatedEditing,
+                                statusMessage = tr("Audio adjuntado ($secLabel).", "Audio attached ($secLabel).")
+                            )
+                        }
+                        if (previousSound != null && previousSound.absolutePath != processedAudio.file.absolutePath) {
+                            StickerAudioProcessor.deleteAudioFile(previousSound)
+                        }
+                        persistCurrentState()
+                    },
+                    onFailure = { error ->
+                        val msg = if (error is NoAudioTrackException) {
+                            tr("El archivo seleccionado no contiene una pista de audio.", "The selected file does not contain an audio track.")
+                        } else {
+                            tr("No se pudo procesar el audio: ${error.message ?: "formato no compatible"}", "Could not process audio: ${error.message ?: "unsupported format"}")
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isProcessing = false,
+                                processingProgress = "",
+                                errorMessage = msg
+                            )
+                        }
+                    }
+                )
+            } finally {
+                _uiState.update { it.copy(isProcessing = false, processingProgress = "") }
+            }
+        }
+    }
+
+    fun removeAudioFromSticker(stickerId: String) {
+        val activePack = _uiState.value.activePack
+        val targetSticker = activePack.stickers.firstOrNull { it.id == stickerId } ?: return
+        val previousSound = targetSticker.soundFile ?: return
+
+        _uiState.update { state ->
+            val currentActive = state.activePack
+            val updatedStickers = currentActive.stickers.map { item ->
+                if (item.id == stickerId) {
+                    item.copy(
+                        soundFile = null,
+                        soundDurationMs = 0L,
+                        soundSizeBytes = 0L
+                    )
+                } else {
+                    item
+                }
+            }
+            val updatedPack = currentActive.copy(
+                stickers = updatedStickers,
+                imageDataVersion = currentActive.nextImageDataVersion(),
+                updatedAt = System.currentTimeMillis()
+            )
+            val updatedPacks = state.packs.map { p ->
+                if (p.id == updatedPack.id) updatedPack else p
+            }
+            val updatedEditing = if (state.editingSticker?.id == stickerId) {
+                updatedStickers.firstOrNull { it.id == stickerId }
+            } else {
+                state.editingSticker
+            }
+            state.copy(
+                packs = updatedPacks,
+                editingSticker = updatedEditing,
+                statusMessage = tr("Audio eliminado del sticker.", "Audio removed from sticker.")
+            )
+        }
+        StickerAudioProcessor.deleteAudioFile(previousSound)
+        persistCurrentState()
+    }
+
+    fun attachOriginalAudioFromSourceUrl(context: Context, stickerId: String) {
+        if (_uiState.value.isProcessing) {
+            _uiState.update {
+                it.copy(warningMessage = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait."))
+            }
+            return
+        }
+        val activePack = _uiState.value.activePack
+        val targetSticker = activePack.stickers.firstOrNull { it.id == stickerId } ?: return
+        if (targetSticker.isPlaceholder) return
+        val sourceUrl = targetSticker.extractSourceUrl()
+        if (sourceUrl.isNullOrBlank()) {
+            _uiState.update {
+                it.copy(errorMessage = tr("Este sticker no tiene un enlace de origen guardado.", "This sticker does not have a saved source link."))
+            }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                isProcessing = true,
+                processingProgress = tr("Descargando audio original del enlace...", "Downloading original audio from link..."),
+                errorMessage = null
+            )
+        }
+
+        viewModelScope.launch {
+            var downloadedFile: File? = null
+            try {
+                val mediaResult = withContext(Dispatchers.IO) {
+                    UniversalMediaResolver.resolveAndDownload(context, sourceUrl, VideoSpeedConfig())
+                }
+                downloadedFile = mediaResult.file
+
+                val targetMaxAudioMs = if (targetSticker.isAnimated) {
+                    com.stickerforge.app.domain.AnimatedWebpEncoder
+                        .readAnimatedWebpDurationMs(targetSticker.processedSticker.file)
+                        .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                        ?: StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
+                } else {
+                    StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
+                }
+
+                val result = StickerAudioProcessor.processAudioFromUri(
+                    context = context,
+                    sourceUri = Uri.fromFile(mediaResult.file),
+                    maxDurationMs = targetMaxAudioMs
+                )
+                result.fold(
+                    onSuccess = { processedAudio ->
+                        val previousSound = targetSticker.soundFile
+                        _uiState.update { state ->
+                            val currentActive = state.activePack
+                            val updatedStickers = currentActive.stickers.map { item ->
+                                if (item.id == stickerId) {
+                                    item.copy(
+                                        soundFile = processedAudio.file,
+                                        soundDurationMs = processedAudio.durationMs,
+                                        soundSizeBytes = processedAudio.sizeBytes
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                            val updatedPack = currentActive.copy(
+                                stickers = updatedStickers,
+                                imageDataVersion = currentActive.nextImageDataVersion(),
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            val updatedPacks = state.packs.map { p ->
+                                if (p.id == updatedPack.id) updatedPack else p
+                            }
+                            val updatedEditing = if (state.editingSticker?.id == stickerId) {
+                                updatedStickers.firstOrNull { it.id == stickerId }
+                            } else {
+                                state.editingSticker
+                            }
+                            val secLabel = String.format(java.util.Locale.US, "%.1fs", processedAudio.durationMs / 1000.0)
+                            state.copy(
+                                isProcessing = false,
+                                processingProgress = "",
+                                packs = updatedPacks,
+                                editingSticker = updatedEditing,
+                                statusMessage = tr("Audio original adjuntado ($secLabel).", "Original audio attached ($secLabel).")
+                            )
+                        }
+                        if (previousSound != null && previousSound.absolutePath != processedAudio.file.absolutePath) {
+                            StickerAudioProcessor.deleteAudioFile(previousSound)
+                        }
+                        persistCurrentState()
+                    },
+                    onFailure = { error ->
+                        val msg = if (error is NoAudioTrackException) {
+                            tr("El video del enlace no contiene pista de audio.", "The linked video does not contain an audio track.")
+                        } else {
+                            tr("No se pudo extraer el audio original: ${error.message ?: "error"}", "Could not extract original audio: ${error.message ?: "error"}")
+                        }
+                        _uiState.update {
+                            it.copy(isProcessing = false, processingProgress = "", errorMessage = msg)
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        processingProgress = "",
+                        errorMessage = tr("Error al descargar audio del enlace: ${e.message ?: "desconocido"}", "Error downloading audio from link: ${e.message ?: "unknown"}")
+                    )
+                }
+            } finally {
+                try { downloadedFile?.delete() } catch (_: Exception) {}
+                _uiState.update { it.copy(isProcessing = false, processingProgress = "") }
+            }
+        }
+    }
+
     private fun deleteStickerSourceFile(sticker: PackStickerItem) {
         try {
             if (sticker.sourceUri.scheme == "file" && sticker.sourceUri.path != null) {
@@ -1998,5 +2323,6 @@ class StickerViewModel(
                 }
             }
         } catch (ignored: Exception) {}
+        StickerAudioProcessor.deleteAudioFile(sticker.soundFile)
     }
 }

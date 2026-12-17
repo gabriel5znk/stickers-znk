@@ -21,6 +21,10 @@
      - Compresion WebP adaptativa en 4 etapas: ajuste fino de calidad, reescalado adaptativo 0.85x en lienzo transparente (ahorro del 35% reteniendo 100% de cuadros), diezmado con cadencia protegida (<=95 ms / >=10.5 FPS) y guarda final estricta a 90 ms (<485 KB garantizado).
      - Ensamblado directo del contenedor binario RIFF WebP (chunks VP8X, ANIM loop=0 y ANMF con sub-chunks ALPH/VP8).
      - Ver especificacion completa en `Animated_Sticker_Pipeline_Specification.md`.
+   - **Pipeline de Audio para Stickers (`StickerAudioProcessor`)**:
+     - Procesamiento nativo sin FFmpeg (`MediaExtractor` + `MediaCodec` + `MediaMuxer`) a mono, <= 9.6s y <= 256 KB.
+     - Ruta principal `.m4a` (AAC-LC 44.1 kHz, 64 kbps) con normalizacion binaria de `ftyp` (`mp42` -> `M4A `) y neutralizacion in-place de `edts` -> `free`, evitando bugs de granule positions del `OggWriter` de Android.
+     - Expuesto via `StickerContentProvider` (`sticker_sound_file_name`, `audio/mp4` / `audio/ogg`, `AssetFileDescriptor` con `file.length()` exacto). Ver `WhatsApp_Pack_Requirements.md`.
 4. **Integracion con WhatsApp (ContentProvider & IPC)**:
    - Implementacion de `StickerContentProvider` compatible con la API de WhatsApp Stickers.
    - Generacion y serializacion de `contents.json`.

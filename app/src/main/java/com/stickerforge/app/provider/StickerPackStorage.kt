@@ -63,7 +63,8 @@ object StickerPackStorage {
             }
         }
 
-        // 3. Sincronizar archivos de stickers WebP al directorio del paquete
+        // 3. Sincronizar archivos de stickers WebP y audios al directorio del paquete
+        val activeSoundNames = mutableSetOf<String>()
         for (sticker in pack.stickers) {
             val srcFile = sticker.processedSticker.file
             val destFile = File(packDir, srcFile.name)
@@ -72,6 +73,22 @@ object StickerPackStorage {
                     srcFile.copyTo(destFile, overwrite = true)
                 }
             }
+            val srcSound = sticker.soundFile
+            if (sticker.hasSound && srcSound != null) {
+                activeSoundNames.add(srcSound.name)
+                val destSound = File(packDir, srcSound.name)
+                if (!destSound.exists() || destSound.length() != srcSound.length()) {
+                    srcSound.copyTo(destSound, overwrite = true)
+                }
+            }
+        }
+
+        // Limpiar audios obsoletos del directorio del paquete
+        packDir.listFiles { _, name ->
+            (name.endsWith(".opus", ignoreCase = true) || name.endsWith(".m4a", ignoreCase = true)) &&
+                name !in activeSoundNames
+        }?.forEach {
+            try { it.delete() } catch (_: Exception) {}
         }
 
         val updatedPack = pack.copy(trayImageFile = destTrayFile)
@@ -176,6 +193,12 @@ object StickerPackStorage {
                     emojis.add(emojisJson.getString(j))
                 }
                 val accessibilityText = sObj.optString("accessibility_text", "")
+                val soundFileName = sObj.optString("sound_file", "")
+                val soundFile = if (soundFileName.isNotBlank()) {
+                    File(packDir, soundFileName).takeIf { it.exists() && it.length() > 0L }
+                } else {
+                    null
+                }
 
                 val stickerFile = File(packDir, imgFile)
                 stickersList.add(
@@ -191,7 +214,9 @@ object StickerPackStorage {
                         name = accessibilityText,
                         emojis = emojis,
                         accessibilityText = accessibilityText,
-                        isAnimated = isAnimated
+                        isAnimated = isAnimated,
+                        soundFile = soundFile,
+                        soundSizeBytes = soundFile?.length() ?: 0L
                     )
                 )
             }

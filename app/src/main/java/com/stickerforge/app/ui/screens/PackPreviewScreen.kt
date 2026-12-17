@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.media.MediaPlayer
 import android.os.Build
 import coil.compose.AsyncImage
 import coil.decode.GifDecoder
@@ -130,6 +132,38 @@ fun PackPreviewScreen(
     var selectedBg by remember { mutableStateOf(PreviewBackground.WHATSAPP_DARK) }
     var displayMode by remember { mutableStateOf(PreviewDisplayMode.CHAT_SIMULATION) }
     var inspectedSticker by remember { mutableStateOf<PackStickerItem?>(null) }
+    var previewMediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    fun stopPreviewAudio() {
+        try { previewMediaPlayer?.stop() } catch (_: Exception) {}
+        try { previewMediaPlayer?.release() } catch (_: Exception) {}
+        previewMediaPlayer = null
+    }
+
+    fun playStickerAudioIfAvailable(sticker: PackStickerItem) {
+        stopPreviewAudio()
+        val soundFile = sticker.soundFile
+        if (sticker.hasSound && soundFile != null) {
+            try {
+                previewMediaPlayer = MediaPlayer().apply {
+                    setDataSource(soundFile.absolutePath)
+                    setOnCompletionListener { stopPreviewAudio() }
+                    setOnErrorListener { _, _, _ ->
+                        stopPreviewAudio()
+                        true
+                    }
+                    prepare()
+                    start()
+                }
+            } catch (_: Exception) {
+                stopPreviewAudio()
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopPreviewAudio() }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -280,12 +314,18 @@ fun PackPreviewScreen(
                     ChatSimulationView(
                         stickers = activePack.stickers,
                         isDarkBg = selectedBg != PreviewBackground.WHATSAPP_LIGHT,
-                        onSelectSticker = { inspectedSticker = it }
+                        onSelectSticker = {
+                            inspectedSticker = it
+                            playStickerAudioIfAvailable(it)
+                        }
                     )
                 } else {
                     KeyboardTraySimulationView(
                         stickers = activePack.stickers,
-                        onSelectSticker = { inspectedSticker = it }
+                        onSelectSticker = {
+                            inspectedSticker = it
+                            playStickerAudioIfAvailable(it)
+                        }
                     )
                 }
             }

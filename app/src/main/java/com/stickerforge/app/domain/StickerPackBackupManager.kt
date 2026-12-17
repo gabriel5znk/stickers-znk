@@ -144,6 +144,15 @@ object StickerPackBackupManager {
                         sObj.put("name", sticker.name)
                         sObj.put("accessibility_text", sticker.accessibilityText)
 
+                        val soundFile = sticker.soundFile
+                        if (sticker.hasSound && soundFile != null) {
+                            val relativeSoundPath = "packs/${pack.identifier}/sounds/${soundFile.name}"
+                            filesToWrite.add(FileZipEntry(relativeSoundPath, soundFile))
+                            sObj.put("sound_file_name", relativeSoundPath)
+                            sObj.put("sound_duration_ms", sticker.soundDurationMs)
+                            sObj.put("sound_size_bytes", sticker.soundSizeBytes)
+                        }
+
                         val emojisArray = JSONArray()
                         for (emoji in sticker.emojis) {
                             emojisArray.put(emoji)
@@ -272,6 +281,7 @@ object StickerPackBackupManager {
 
             val targetStickersDir = File(context.filesDir, "stickers").apply { if (!exists()) mkdirs() }
             val targetTrayDir = File(context.filesDir, "tray_icons").apply { if (!exists()) mkdirs() }
+            val targetSoundsDir = File(context.filesDir, StickerAudioProcessor.SOUNDS_DIR_NAME).apply { if (!exists()) mkdirs() }
 
             val importedPacks = mutableListOf<StickerPack>()
             var totalImportedStickers = 0
@@ -333,6 +343,28 @@ object StickerPackBackupManager {
                         val sName = sObj.optString("name", "Sticker ${j + 1}")
                         val accessibilityText = sObj.optString("accessibility_text", "")
 
+                        var importedSoundFile: File? = null
+                        var importedSoundDurationMs = 0L
+                        var importedSoundSizeBytes = 0L
+                        val soundRelativePath = sObj.optString("sound_file_name", "")
+                        if (!sIsPlaceholder && soundRelativePath.isNotBlank() && !soundRelativePath.contains("..")) {
+                            val extractedSound = File(tempImportDir, soundRelativePath)
+                            if (extractedSound.exists() &&
+                                extractedSound.canonicalPath.startsWith(tempImportDir.canonicalPath) &&
+                                StickerAudioProcessor.isSupportedAudioFileName(extractedSound.name)
+                            ) {
+                                val soundExt = if (extractedSound.name.endsWith(".m4a", ignoreCase = true)) "m4a" else "opus"
+                                val destSoundFile = File(
+                                    targetSoundsDir,
+                                    "sound_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.$soundExt"
+                                )
+                                extractedSound.copyTo(destSoundFile, overwrite = true)
+                                importedSoundFile = destSoundFile
+                                importedSoundDurationMs = sObj.optLong("sound_duration_ms", 0L).coerceAtLeast(0L)
+                                importedSoundSizeBytes = sObj.optLong("sound_size_bytes", destSoundFile.length()).coerceAtLeast(0L)
+                            }
+                        }
+
                         val emojisArray = sObj.optJSONArray("emojis") ?: JSONArray()
                         val emojis = mutableListOf<String>()
                         for (k in 0 until emojisArray.length()) {
@@ -373,7 +405,10 @@ object StickerPackBackupManager {
                             isPlaceholder = sIsPlaceholder,
                             name = sName,
                             emojis = emojis,
-                            accessibilityText = accessibilityText
+                            accessibilityText = accessibilityText,
+                            soundFile = importedSoundFile,
+                            soundDurationMs = importedSoundDurationMs,
+                            soundSizeBytes = importedSoundSizeBytes
                         )
 
                         importedStickersList.add(stickerItem)

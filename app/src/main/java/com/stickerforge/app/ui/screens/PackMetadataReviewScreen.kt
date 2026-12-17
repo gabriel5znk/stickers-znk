@@ -146,6 +146,13 @@ fun PackMetadataReviewScreen(
         }
     }
 
+    LaunchedEffect(uiState.statusMessage) {
+        uiState.statusMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.dismissStatusMessage()
+        }
+    }
+
     // Asegurar que el tray icon exista, placeholders esten balanceados y emojis faltantes se completen automaticamente
     LaunchedEffect(activePack.id, activePack.stickersMissingEmojisCount) {
         viewModel.ensurePlaceholdersBalancedForActivePack(context)
@@ -439,6 +446,27 @@ fun PackMetadataReviewScreen(
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
+
+                    if (activePack.hasAnySound) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = AccentTeal.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                        ) {
+                            Text(
+                                text = tr(
+                                    "Incluye ${activePack.stickersWithSoundCount} sticker(s) con audio. El sonido requiere WhatsApp para Android 2.26.48.10 o superior (en versiones anteriores se importa sin audio).",
+                                    "Includes ${activePack.stickersWithSoundCount} sticker(s) with audio. Sound requires WhatsApp for Android 2.26.48.10 or higher (older versions import without sound)."
+                                ),
+                                color = AccentTeal,
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
 
                     val installedPackages = remember(context) { WhatsAppExporter.getInstalledWhatsAppPackages(context) }
 

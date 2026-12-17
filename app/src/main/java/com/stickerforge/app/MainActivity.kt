@@ -67,18 +67,18 @@ class MainActivity : ComponentActivity() {
                     ) {
                     val context = LocalContext.current
                     var activeSharePayload by remember { pendingSharePayload }
-                    var pendingSpeedTarget by remember { mutableStateOf<Pair<SharedMediaPayload, String>?>(null) }
+                    var pendingSpeedTarget by remember { mutableStateOf<Triple<SharedMediaPayload, String, Boolean>?>(null) }
 
-                    val executeShareImport: (SharedMediaPayload, String, com.stickerforge.app.model.VideoSpeedConfig) -> Unit = { payload, targetPackId, speedConfig ->
+                    val executeShareImport: (SharedMediaPayload, String, com.stickerforge.app.model.VideoSpeedConfig, Boolean) -> Unit = { payload, targetPackId, speedConfig, keepAudio ->
                         when (payload) {
                             is SharedMediaPayload.TextUrl -> {
-                                stickerViewModel.addUrlMediaToPack(context, targetPackId, payload.url, speedConfig)
+                                stickerViewModel.addUrlMediaToPack(context, targetPackId, payload.url, speedConfig, keepAudio = keepAudio)
                             }
                             is SharedMediaPayload.SingleMedia -> {
-                                stickerViewModel.addImagesToPack(context, targetPackId, listOf(payload.uri), speedConfig)
+                                stickerViewModel.addImagesToPack(context, targetPackId, listOf(payload.uri), speedConfig, keepAudio = keepAudio)
                             }
                             is SharedMediaPayload.MultipleImages -> {
-                                stickerViewModel.addImagesToPack(context, targetPackId, payload.uris, speedConfig)
+                                stickerViewModel.addImagesToPack(context, targetPackId, payload.uris, speedConfig, keepAudio = keepAudio)
                             }
                         }
                     }
@@ -91,33 +91,33 @@ class MainActivity : ComponentActivity() {
                             sortOption = uiState.packSortOption,
                             onSelectSortOption = { stickerViewModel.setPackSortOption(it) },
                             onDismiss = { activeSharePayload = null },
-                            onSelectPack = { targetPackId ->
+                            onSelectPack = { targetPackId, keepAudio ->
                                 activeSharePayload = null
                                 val targetPack = uiState.packs.firstOrNull { it.id == targetPackId }
                                 val needsVideoConfig = targetPack?.isAnimated == true &&
                                     (payload is SharedMediaPayload.TextUrl || (payload is SharedMediaPayload.SingleMedia && payload.isVideo))
                                 if (needsVideoConfig) {
-                                    pendingSpeedTarget = payload to targetPackId
+                                    pendingSpeedTarget = Triple(payload, targetPackId, keepAudio)
                                 } else {
-                                    executeShareImport(payload, targetPackId, com.stickerforge.app.model.VideoSpeedConfig())
+                                    executeShareImport(payload, targetPackId, com.stickerforge.app.model.VideoSpeedConfig(), keepAudio)
                                 }
                             },
-                            onCreatePackAndImport = { name, isAnimated ->
+                            onCreatePackAndImport = { name, isAnimated, keepAudio ->
                                 activeSharePayload = null
                                 stickerViewModel.createNewPack(name = name, isAnimated = isAnimated)
                                 val newPack = stickerViewModel.uiState.value.activePack
                                 val needsVideoConfig = newPack.isAnimated &&
                                     (payload is SharedMediaPayload.TextUrl || (payload is SharedMediaPayload.SingleMedia && payload.isVideo))
                                 if (needsVideoConfig) {
-                                    pendingSpeedTarget = payload to newPack.id
+                                    pendingSpeedTarget = Triple(payload, newPack.id, keepAudio)
                                 } else {
-                                    executeShareImport(payload, newPack.id, com.stickerforge.app.model.VideoSpeedConfig())
+                                    executeShareImport(payload, newPack.id, com.stickerforge.app.model.VideoSpeedConfig(), keepAudio)
                                 }
                             }
                         )
                     }
 
-                    pendingSpeedTarget?.let { (payload, targetPackId) ->
+                    pendingSpeedTarget?.let { (payload, targetPackId, keepAudio) ->
                         val targetPack = uiState.packs.firstOrNull { it.id == targetPackId }
                         VideoSpeedConfigDialog(
                             packName = targetPack?.name ?: tr("Paquete", "Pack"),
@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { pendingSpeedTarget = null },
                             onConfirm = { speedConfig ->
                                 pendingSpeedTarget = null
-                                executeShareImport(payload, targetPackId, speedConfig)
+                                executeShareImport(payload, targetPackId, speedConfig, keepAudio)
                             }
                         )
                     }
@@ -174,6 +174,9 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onRedownloadExtendedSource = {
                                             stickerViewModel.redownloadUrlSourceForEditing(context, stickerToEdit)
+                                        },
+                                        onSaveMetadata = { name, emojis, accessibilityText ->
+                                            stickerViewModel.updateStickerMetadata(stickerToEdit.id, name, emojis, accessibilityText)
                                         }
                                     )
                                 } else {

@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.AutoFixHigh
@@ -97,6 +98,7 @@ import com.stickerforge.app.model.CropParameters
 import com.stickerforge.app.model.PackStickerItem
 import com.stickerforge.app.model.VideoSpeedConfig
 import com.stickerforge.app.ui.components.CropGuideGrid
+import com.stickerforge.app.ui.components.StickerMetadataDialog
 import com.stickerforge.app.ui.components.TransparencyGrid
 import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
 import com.stickerforge.app.ui.components.formatSummary
@@ -132,6 +134,7 @@ fun CropScreen(
     onBack: () -> Unit,
     onSaveCrop: (CropParameters, VideoSpeedConfig) -> Unit,
     onRedownloadExtendedSource: (suspend () -> Uri?)? = null,
+    onSaveMetadata: ((name: String, emojis: List<String>, accessibilityText: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -153,6 +156,7 @@ fun CropScreen(
     var bgTolerance by remember { mutableIntStateOf(stickerItem.cropParams.bgRemovalTolerance) }
 
     var speedConfig by remember { mutableStateOf(VideoSpeedConfig()) }
+    var showMetadataDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var hasLoadedExtendedFrames by remember(stickerItem.id) { mutableStateOf(false) }
     var isLoadingExtendedSource by remember(stickerItem.id) { mutableStateOf(false) }
@@ -388,6 +392,17 @@ fun CropScreen(
         )
     }
 
+    if (showMetadataDialog && onSaveMetadata != null) {
+        StickerMetadataDialog(
+            stickerItem = stickerItem,
+            onDismiss = { showMetadataDialog = false },
+            onSave = { name, emojis, accessibilityText ->
+                onSaveMetadata(name, emojis, accessibilityText)
+                showMetadataDialog = false
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
@@ -409,6 +424,20 @@ fun CropScreen(
                             contentDescription = tr("Volver", "Back"),
                             tint = TextPrimary
                         )
+                    }
+                },
+                actions = {
+                    if (onSaveMetadata != null) {
+                        IconButton(
+                            enabled = !isProcessing,
+                            onClick = { showMetadataDialog = true }
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Label,
+                                contentDescription = tr("Editar emojis y palabras clave", "Edit emojis & keywords"),
+                                tint = EmeraldLight
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceDark)

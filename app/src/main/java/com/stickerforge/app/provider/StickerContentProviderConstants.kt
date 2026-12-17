@@ -26,6 +26,7 @@ object StickerContentProviderConstants {
     const val STICKER_FILE_NAME_IN_QUERY = "sticker_file_name"
     const val STICKER_FILE_EMOJI_IN_QUERY = "sticker_emoji"
     const val STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY = "sticker_accessibility_text"
+    const val STICKER_SOUND_FILE_NAME_IN_QUERY = "sticker_sound_file_name"
 
     // Rutas de URI
     const val METADATA = "metadata"
@@ -53,6 +54,7 @@ object StickerContentProviderConstants {
     val STICKERS_COLUMNS = arrayOf(
         STICKER_FILE_NAME_IN_QUERY,
         STICKER_FILE_EMOJI_IN_QUERY,
-        STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY
+        STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY,
+        STICKER_SOUND_FILE_NAME_IN_QUERY
     )
 }
