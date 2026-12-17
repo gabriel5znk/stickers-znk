@@ -1,61 +1,66 @@
 # Stickers ZNK
 
-[![Android](https://img.shields.io/badge/Platform-Android-green.svg)](https://developer.android.com)
+[![Platform](https://img.shields.io/badge/Platform-Android%20Only-green.svg)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin%201.9+-blue.svg)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-4285F4.svg)](https://developer.android.com/jetpack/compose)
 [![Min SDK](https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0)-brightgreen.svg)](https://developer.android.com/about/dashboards)
 [![Target SDK](https://img.shields.io/badge/Target%20SDK-34%20(Android%2014)-blue.svg)](https://developer.android.com/about/versions/14)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Aplicacion nativa para Android disenada para crear, personalizar, respaldar y exportar paquetes de stickers tanto estaticos como animados a WhatsApp, cumpliendo con los estandares y especificaciones tecnicas oficiales de la plataforma.
+**Sitio web oficial:** [https://gabriel5znk.github.io/stickers-znk/](https://gabriel5znk.github.io/stickers-znk/)
+
+Aplicacion nativa para Android, gratuita, de codigo abierto y sin publicidad, disenada para crear, personalizar, respaldar y exportar paquetes de stickers estaticos, animados y con audio a WhatsApp cumpliendo estrictamente con las especificaciones tecnicas oficiales.
 
 ---
 
 ## Descripcion
 
-Stickers ZNK permite transformar fotografias, videos y GIFs de tu galeria en stickers optimizados para WhatsApp. La aplicacion procesa los archivos multimedia de forma eficiente garantizando compatibilidad total, fondos transparentes, resolucion estricta de 512x512 pixeles y control riguroso de peso, evitando errores de exportacion o rechazos por parte de WhatsApp.
+Stickers ZNK transforma fotos, videos, GIFs de tu galeria o enlaces directos de redes sociales (YouTube, TikTok, Instagram, X/Twitter y Facebook) en stickers listos para WhatsApp. Todo el procesamiento se ejecuta de forma local en tu dispositivo Android, sin anuncios, sin tiendas comunitarias invasivas, sin bordes blancos forzados y sin firmas publicitarias en el nombre o autor de tus paquetes.
 
-Ademas, incluye un sistema completo de respaldo e importacion/exportacion en archivos comprimidos `.zip`, lo que permite conservar o compartir colecciones enteras entre dispositivos sin depender de servidores externos ni perder configuraciones.
+Incluye ademas soporte para **stickers con audio**, control de velocidad en vivo (`0.5x` a `3.0x`), recorte inteligente con borrado rapido de fondo, actualizaciones in-app desde GitHub Releases y un sistema completo de copias de seguridad portables en formato `.zip`.
 
 ---
 
 ## Descarga e Instalacion
 
-Para instalar y probar la aplicacion directamente en tu dispositivo Android:
+Puedes descargar la ultima version desde la pagina oficial o directamente desde GitHub Releases:
 
-1. Ve a la seccion **[Releases](../../releases)** del repositorio.
-2. Descarga el archivo `app-release.apk` adjunto en la ultima version disponible.
-3. Abre el archivo descargado en tu dispositivo Android.
+- **Pagina web oficial:** [https://gabriel5znk.github.io/stickers-znk/](https://gabriel5znk.github.io/stickers-znk/)
+- **GitHub Releases:** [Ultima version disponible](https://github.com/gabriel5znk/stickers-znk/releases/latest)
+
+Pasos de instalacion (solo Android 8.0+):
+
+1. Descarga el archivo `app-release.apk` (< 20 MB) desde el enlace oficial de GitHub Releases.
+2. Abre el archivo descargado en tu dispositivo Android.
    - Si el sistema lo solicita, habilita el permiso de *Instalar aplicaciones de fuentes desconocidas* para tu navegador o explorador de archivos.
    - Si Google Play Protect muestra un aviso preventivo (*"App desconocida"*), selecciona **Mas detalles** y luego **Instalar de todas formas**.
+3. Cada APK publicado en GitHub Releases incluye su hash **SHA-256** y un reporte automatico en **VirusTotal**. Las futuras actualizaciones se notifican directamente dentro de la aplicacion.
 
 ---
 
 ## Caracteristicas Principales
 
-- **Stickers Estaticos y Animados**:
-  - Creacion de stickers estaticos a partir de JPG, PNG y WebP (<100 KB).
-  - Creacion de stickers animados a partir de videos (MP4, WebM) y GIFs animados, codificados en formato Animated WebP puro (<500 KB, loop infinito, duracion <= 6s).
-  - Reproduccion y visualizacion fluida de stickers animados en tiempo real en la interfaz de usuario.
-- **Procesamiento Preciso y Recorte**:
-  - Lienzo estricto de 512x512 pixeles.
-  - Modo de escalado proporcional (FIT) que preserva bordes transparentes.
-  - Herramienta de recorte con zoom, desplazamiento y rotacion.
-- **Gestion de Paquetes**:
-  - Organizacion de paquetes con nombres y autores personalizados.
-  - Control de limites de WhatsApp (3 a 30 stickers por paquete).
-  - Distincion clara entre paquetes estaticos y animados.
-  - Generacion automatica o personalizada del icono de bandeja (*tray icon*) de 96x96 pixeles (<50 KB).
-  - Indicador visual sutil de paquetes ya exportados a WhatsApp ("En WhatsApp" / "Instalado") en la pantalla principal.
-- **Exportacion Directa a WhatsApp**:
-  - Exportacion oficial mediante `StickerContentProvider` y los Intents de WhatsApp Stickers API.
-  - Deteccion automatica y selector para WhatsApp y WhatsApp Business.
-  - Boton de exportacion rapida en cada tarjeta de la pantalla principal sin necesidad de abrir el editor paquete por paquete.
-  - Simulador de chat interactivo con fondos claros, oscuros y verde de WhatsApp para previsualizar stickers antes de exportar.
-- **Sistema de Respaldo (.zip) Portatil**:
-  - Exportacion de todos o de paquetes seleccionados a un archivo `.zip` que contiene imagenes WebP, iconos de bandeja y un `manifest.json` detallado.
-  - Restauracion completa e importacion segura con proteccion activa contra ataques de *Zip Slip* y resolucion automatica de conflictos de identificadores.
-  - Especificacion tecnica documentada en [Sticker_Pack_Backup_Specification.md](Sticker_Pack_Backup_Specification.md).
+- **Stickers Estaticos, Animados y con Audio**:
+  - Stickers estaticos a partir de JPG, PNG y WebP (512x512 px, < 100 KB) con bordes transparentes limpios (sin contornos blancos forzados).
+  - Stickers animados a partir de videos (MP4, WebM) y GIFs, codificados con aceleracion por hardware (`MediaCodec`) en formato Animated WebP puro (hasta 9.6s, < 500 KB, loop infinito).
+  - **Stickers con audio para WhatsApp**: adjunta sonido a stickers estaticos o animados, o extrae el audio original al importar videos y enlaces de redes sociales (`.m4a` AAC-LC mono <= 9.6s, <= 256 KB, sin FFmpeg; compatible con WhatsApp Android >= 2.26.48.10).
+- **Importacion Directa desde Enlaces y Menu Compartir**:
+  - Pega o comparte enlaces de **YouTube, TikTok, Instagram, X (Twitter) y Facebook** directamente hacia Stickers ZNK para convertir fotos, GIFs o videos en stickers sin grabar pantalla ni usar descargadores externos.
+  - Integracion nativa con la hoja de compartir de Android (`ACTION_SEND` y `ACTION_SEND_MULTIPLE`).
+- **Edicion, Recorte y Velocidad**:
+  - Recorte inteligente por deteccion de margenes transparentes (ajustar al ancho, al alto o completo), zoom, rotacion y recorte independiente en ejes X e Y.
+  - Eliminacion rapida opcional de fondos de color plano (*flood-fill*) con control de tolerancia y vista previa de transparencia.
+  - Control de velocidad de `0.5x` a `3.0x` con previsualizacion animada en tiempo real y duracion maxima configurable por paquete.
+- **Gestion Completa de Paquetes**:
+  - Personalizacion libre del nombre del paquete, autor (sin firmas forzadas de la app) e icono de bandeja (*tray icon* de 96x96 px desde cualquier sticker del pack o foto de galeria).
+  - Exportacion inmediata incluso con 1 o 2 stickers reales mediante rellenos transparentes temporales automaticos.
+  - Mover stickers entre paquetes, seleccion multiple, buscador, filtros y ordenamiento persistente.
+  - Actualizacion directa de paquetes ya instalados en WhatsApp (`image_data_version` incremental) sin tener que borrarlos manualmente.
+  - Soporte bilingue (ingles por defecto y espanol).
+- **Respaldos Portables (.zip)**:
+  - Exportacion e importacion de paquetes completos (WebP, audio, iconos de bandeja y `manifest.json`) para cambiar de telefono sin perder tus colecciones.
+  - Proteccion contra ataques *Zip Slip* y resolucion automatica de colisiones de identificadores.
+  - Especificacion tecnica en [Sticker_Pack_Backup_Specification.md](Sticker_Pack_Backup_Specification.md).
 
 ---
 
@@ -64,12 +69,14 @@ Para instalar y probar la aplicacion directamente en tu dispositivo Android:
 | Parametro | Requerimiento Oficial | Manejo en Stickers ZNK |
 |---|---|---|
 | Resolucion del sticker | 512 x 512 px | Redimensionado exacto con aspect ratio preservado y fondo transparente |
-| Peso maximo (Estatico) | Menor a 100 KB | Compresion adaptativa WebP |
-| Peso maximo (Animado) | Menor a 500 KB | Codificador WebP animado con compresion de fotogramas adaptativa |
-| Icono de bandeja (Tray icon) | 96 x 96 px (<50 KB) | Generacion PNG de 96x96 px con canal alfa |
-| Tamano del paquete | 3 a 30 stickers | Validacion estricta en interfaz y exportacion |
-| Homogeneidad | Solo estaticos o solo animados | Separacion forzada por tipo de paquete |
-| Formato de manifiesto | contents.json estricto | Generador de manifiesto validado para WhatsApp |
+| Peso maximo (Estatico) | Menor a 100 KB | Compresion adaptativa WebP (< 98 KB) |
+| Peso maximo (Animado) | Menor a 500 KB | Codificador WebP animado paralelo con compresion adaptativa (< 485 KB) |
+| Duracion (Animado) | Maximo 10s | Muestreo adaptativo por hardware hasta 9.6s |
+| Audio por sticker (opcional) | <= 10s, <= 256 KB, mono | Procesador nativo `.m4a` (AAC-LC) sincronizado con la duracion real `ANMF` |
+| Icono de bandeja (Tray icon) | 96 x 96 px (< 50 KB) | Generacion PNG de 96x96 px con canal alfa |
+| Tamano del paquete | 3 a 30 stickers | Validacion en interfaz + rellenos transparentes temporales para 1 o 2 stickers |
+| Homogeneidad | Solo estaticos o solo animados | Separacion estricta por tipo de paquete |
+| Formato de manifiesto | `contents.json` estricto | Generador de manifiesto validado + `StickerContentProvider` oficial |
 
 ---
 
@@ -79,30 +86,24 @@ El proyecto sigue una arquitectura limpia basada en **MVVM (Model-View-ViewModel
 
 ```text
 app/src/main/java/com/stickerforge/app/
-├── data/               # Repositorios y persistencia local JSON
-│   └── StickerPackRepository.kt
-├── domain/             # Casos de uso, procesamiento multimedia y respaldos
+├── data/               # Repositorios, preferencias y persistencia local JSON
+├── domain/             # Procesamiento multimedia (WebP, audio, enlaces sociales, respaldos, actualizaciones)
 │   ├── AnimatedWebpEncoder.kt
+│   ├── AppUpdateManager.kt
 │   ├── ContentsJsonGenerator.kt
+│   ├── StickerAudioProcessor.kt
 │   ├── StickerPackBackupManager.kt
 │   ├── StickerProcessor.kt
+│   ├── UniversalMediaResolver.kt
 │   └── WhatsAppExporter.kt
 ├── model/              # Modelos de datos del dominio
-│   ├── CropParameters.kt
-│   ├── PackStickerItem.kt
-│   ├── ProcessedSticker.kt
-│   └── StickerPack.kt
 ├── provider/           # ContentProvider oficial de WhatsApp Stickers
-│   ├── StickerContentProvider.kt
-│   ├── StickerContentProviderConstants.kt
-│   └── StickerPackStorage.kt
-├── ui/                 # Capa de presentacion en Jetpack Compose
-│   ├── components/     # Componentes reutilizables (dialogos, rejillas, crop)
-│   ├── screens/        # Pantallas (PackListScreen, PackDetailScreen, CropScreen, PackPreviewScreen, etc.)
-│   ├── theme/          # Sistema de diseno y colores Material 3
+├── ui/                 # Capa de presentacion en Jetpack Compose (Material 3)
+│   ├── components/     # Dialogos, selectores y controles reutilizables
+│   ├── screens/        # PackListScreen, PackDetailScreen, CropScreen, PackPreviewScreen, etc.
+│   ├── theme/          # Sistema de diseno Material 3
 │   └── viewmodel/      # Gestion de estado reactivo y acciones de UI
-└── util/               # Utilidades de bajo nivel y helpers de bitmap
-    └── ImageUtils.kt
+└── util/               # Utilidades de bajo nivel, idioma y diagnostico
 ```
 
 ### Tecnologias Utilizadas
@@ -110,8 +111,9 @@ app/src/main/java/com/stickerforge/app/
 - **Lenguaje**: Kotlin 1.9+
 - **UI Toolkit**: Jetpack Compose con Material 3
 - **Concurrencia**: Coroutines y StateFlow (`collectAsStateWithLifecycle`)
-- **Carga y Decodificacion Multimedia**: Coil Compose con soporte para Animated WebP y GIF
-- **Testing**: JUnit 4, Mockito (32 pruebas unitarias automatizadas)
+- **Procesamiento Multimedia**: APIs nativas de Android (`Bitmap`, `ImageDecoder`, `MediaCodec`, `MediaExtractor`, `MediaMuxer`) sin dependencias pesadas como FFmpeg
+- **Carga de Medios**: Coil Compose con soporte para Animated WebP y GIF
+- **Testing**: JUnit 4, Mockito (105 pruebas unitarias automatizadas)
 
 ---
 
@@ -146,7 +148,8 @@ app/src/main/java/com/stickerforge/app/
 
 ## Descargo de Responsabilidad (Disclaimer)
 
-Este proyecto es un software independiente de codigo abierto y no esta afiliado, asociado, autorizado, respaldado ni conectado oficialmente de ninguna manera con WhatsApp LLC, Meta Platforms, Inc., ni con ninguna de sus subsidiarias o afiliados. El nombre "WhatsApp", asi como sus marcas, insignias e imagenes relacionadas, son marcas comerciales registradas de sus respectivos propietarios.
+- **No afiliacion**: Stickers ZNK es un proyecto independiente de codigo abierto, disponible unicamente para Android, y no esta afiliado, asociado, autorizado, respaldado ni conectado oficialmente de ninguna manera con WhatsApp LLC, Meta Platforms, Inc., ni con ninguna de las plataformas mencionadas (YouTube, TikTok, Instagram, X/Twitter o Facebook). Todos los nombres, marcas y logotipos pertenecen a sus respectivos propietarios.
+- **Responsabilidad del usuario y derechos de autor**: Stickers ZNK es una herramienta tecnica de creacion y edicion de proposito general pensada para contenido propio del usuario o material sobre el cual cuente con autorizacion de uso. El usuario es el unico responsable de verificar que posee los derechos o permisos necesarios y de cumplir con las leyes de propiedad intelectual, derechos de autor y terminos aplicables al importar, procesar o compartir cualquier contenido.
 
 ---
 
