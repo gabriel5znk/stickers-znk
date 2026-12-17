@@ -1,21 +1,30 @@
 # Stickers ZNK
 
-> Free, open-source, ad-free native Android app (Kotlin + Jetpack Compose) for creating static and animated WhatsApp sticker packs from local photos, videos, GIFs, and links from YouTube, TikTok, Instagram, X/Twitter, and Facebook.
+> Free, open-source, ad-free native Android app (Kotlin + Jetpack Compose) for creating static, animated, and audio WhatsApp sticker packs from local photos, videos, GIFs, and links from YouTube, TikTok, Instagram, X/Twitter, and Facebook.
 
 ## Key Facts
 - **Name**: Stickers ZNK
-- **Platform**: Android 8.0 (API 26) or higher
-- **Cost**: Free, no ads, no watermarks, no mandatory account
+- **Platform**: Android only (Android 8.0 / API 26 or higher)
+- **APK Size**: Lightweight APK (< 20 MB)
+- **Download Origin**: All download buttons on the website connect directly to the official GitHub Releases asset (`https://github.com/gabriel5znk/stickers-znk/releases/latest/download/app-release.apk`), not an external third-party file host
+- **Cost**: Free, no ads, no watermarks, no community store clutter, no forced white borders, no mandatory account
 - **Privacy**: 100% local on-device processing
 - **License**: Open source under the MIT License
-- **Security**: Public source code on GitHub and automated VirusTotal APK scan on every GitHub release
-- **WhatsApp Compatibility**: Static WebP (512x512 px, < 100 KB), Animated WebP (512x512 px, up to 9.6s, < 500 KB), works with WhatsApp and WhatsApp Business
+- **Security**: Public source code on GitHub and automated VirusTotal APK scan (SHA-256 + public report link) on every GitHub release
+- **Permissions Rationale**:
+  - **Clipboard access**: Used strictly when the user taps paste to import social media links directly into the app and create stickers without downloading videos from external websites or filling up their device gallery.
+  - **Gallery / media access**: Used strictly so the user can select their own local photos, videos, or GIFs to turn into stickers.
+- **WhatsApp Compatibility**: Static WebP (512x512 px, < 100 KB), Animated WebP (512x512 px, up to 9.6s, < 500 KB), and WhatsApp stickers with audio (Android 2.26.48.10+), compatible with WhatsApp and WhatsApp Business
 - **Unique Features**:
-  - Direct social link import (YouTube, TikTok, Instagram, X/Twitter, Facebook) via Android Share Sheet or URL dialog
+  - One-paste social link import (YouTube, TikTok, Instagram, X/Twitter, Facebook) via Android Share Sheet or URL dialog—no screen recording or external downloaders
+  - WhatsApp stickers with audio (extract original audio from videos/links or attach custom audio to static/animated stickers)
   - Hardware-accelerated animated WebP encoding with 0.5x to 3.0x live speed preview
-  - Smart transparent margin auto-crop, independent X/Y crop, and flood-fill background removal
-  - Export packs with 1 or 2 stickers using automatic transparent placeholders
-  - Portable `.zip` backup and restore
+  - Smart transparent margin auto-crop, independent X/Y crop, flat-color background removal, and crisp transparent edges (no forced white borders)
+  - Full pack customization: custom pack name, custom author (no forced app branding), custom tray icon, and export even with 1 or 2 stickers
+  - Portable `.zip` backup and restore so users never lose their packs when switching phones
+
+## Legal & User Responsibility
+- Stickers ZNK is a general-purpose creation tool for Android intended for personal media or content the user has permission to use. Users are solely responsible for respecting copyright and applicable laws when importing or creating stickers.
 
 ## Official Links
 - Website: https://gabriel5znk.github.io/stickers-znk/

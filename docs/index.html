@@ -39,17 +39,18 @@
     },
     "url": "https://gabriel5znk.github.io/stickers-znk/",
     "downloadUrl": "https://github.com/gabriel5znk/stickers-znk/releases/latest/download/app-release.apk",
+    "fileSize": "< 20 MB",
     "codeRepository": "https://github.com/gabriel5znk/stickers-znk",
     "license": "https://github.com/gabriel5znk/stickers-znk/blob/main/LICENSE",
-    "description": "Free, open-source, ad-free native Android app to create static and animated WhatsApp stickers from photos, videos, GIFs, and links from YouTube, TikTok, Instagram, X/Twitter, and Facebook with 100% local processing.",
+    "description": "Free, open-source, ad-free native Android app to create static, animated, and audio WhatsApp stickers from photos, videos, GIFs, and links from YouTube, TikTok, Instagram, X/Twitter, and Facebook with 100% local processing.",
     "featureList": [
-      "Zero ads, no watermarks, and 100% local on-device processing",
-      "Static WebP (512x512 px, < 100 KB) and Animated WebP (up to 9.6s, < 500 KB)",
-      "Direct link import from YouTube, TikTok, Instagram, X/Twitter, and Facebook",
-      "0.5x to 3.0x live speed preview and smart transparent margin auto-crop",
-      "Export packs with 1 or 2 stickers using automatic transparent placeholders",
-      "Portable .zip backup and restore",
-      "Open source on GitHub (MIT License) with VirusTotal APK verification"
+      "Zero ads, no community store clutter, no forced white borders, and no forced app branding in pack name or author",
+      "Static WebP (512x512 px, < 100 KB), Animated WebP (up to 9.6s, < 500 KB), and WhatsApp stickers with audio",
+      "Direct link import from YouTube, TikTok, Instagram, X/Twitter, and Facebook without screen recording or external downloaders",
+      "0.5x to 3.0x live speed preview, smart transparent margin auto-crop, and fast flood-fill background removal",
+      "Custom pack name, custom author, custom tray icon, and export even with 1 or 2 stickers",
+      "Portable .zip backup and restore to keep your packs when switching phones",
+      "Open source on GitHub (MIT License) with automated VirusTotal APK verification and direct GitHub Releases downloads"
     ]
   }
   </script>
@@ -63,15 +64,23 @@
         "name": "Is Stickers ZNK free and ad-free?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. Stickers ZNK is 100% free, open source under the MIT License, has zero ads, no watermarks, and requires no account. All media processing runs locally on your Android device."
+          "text": "Yes. Stickers ZNK is 100% free, open source under the MIT License, has zero ads, no watermarks, no noisy sticker store, and requires no account. All media processing runs locally on your Android device."
         }
       },
       {
         "@type": "Question",
-        "name": "Is the Stickers ZNK APK safe to install?",
+        "name": "Is the Stickers ZNK APK safe to install and where does the download come from?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. The full source code is publicly auditable on GitHub under the MIT License, and each release APK is scanned with VirusTotal. Google Play Protect may display a generic warning only because the app is distributed directly via GitHub Releases instead of the Play Store."
+          "text": "Yes. The full source code is publicly auditable on GitHub under the MIT License, and each release APK (< 20 MB) is scanned with VirusTotal. The download buttons on this page do not serve files from external third-party hosts: they connect directly to the official GitHub Releases asset. Google Play Protect may display a generic warning only because the app is distributed via GitHub Releases instead of the Play Store."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why does Stickers ZNK request clipboard or gallery access?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Clipboard access is used only when you tap paste to import social media links directly and turn them into stickers without downloading videos through external websites or filling up your gallery. Gallery access is used strictly to let you select your own photos, videos, or GIFs to create stickers."
         }
       },
       {
@@ -134,7 +143,7 @@
           <div class="hero__meta">
             <span id="release-version-meta">Latest version: loading...</span>
             <span class="hero__meta-dot" aria-hidden="true"></span>
-            <span id="release-size-meta">File: app-release.apk</span>
+            <span id="release-size-meta">app-release.apk (&lt; 20 MB)</span>
             <span class="hero__meta-dot" aria-hidden="true"></span>
             <span data-i18n="hero_mit">Open source (MIT)</span>
           </div>
@@ -162,8 +171,8 @@
                 <span class="mock-spec__v" data-i18n="mock_static_v">&lt; 100 KB guaranteed</span>
               </div>
               <div class="mock-spec">
-                <span class="mock-spec__k" data-i18n="mock_anim_k">Animated</span>
-                <span class="mock-spec__v" data-i18n="mock_anim_v">Up to 9.6s • &lt; 500 KB</span>
+                <span class="mock-spec__k" data-i18n="mock_anim_k">Animated &amp; Audio</span>
+                <span class="mock-spec__v" data-i18n="mock_anim_v">Up to 9.6s • Sound</span>
               </div>
               <div class="mock-spec">
                 <span class="mock-spec__k" data-i18n="mock_speed_k">Speed</span>
@@ -203,7 +212,7 @@
         <div class="section__header">
           <h2 class="section__title" data-i18n="adv_title">Designed to save time, no strings attached.</h2>
           <p class="section__desc" data-i18n="adv_desc">
-            Many sticker apps are packed with intrusive ads, watermarks, or fail when exporting to WhatsApp. Stickers ZNK handles everything locally.
+            Most sticker apps bombard you with ads, clutter the screen with a junk store, force ugly white borders, or stamp their own name as the pack author. Stickers ZNK cuts out all of that.
           </p>
         </div>
 
@@ -214,9 +223,9 @@
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
             </div>
-            <h3 class="glass-card__title" data-i18n="adv1_title">0 ads and 100% private</h3>
+            <h3 class="glass-card__title" data-i18n="adv1_title">0 ads, no store clutter, no forced branding</h3>
             <p class="glass-card__body" data-i18n="adv1_body">
-              No ad screens, no mandatory accounts, and no uploading personal photos to external servers. Everything is processed right on your phone.
+              Open source on GitHub with 100% local processing. No noisy community store, no forced white outlines around your stickers, and full freedom to set your own pack name and author.
             </p>
           </article>
 
@@ -227,9 +236,9 @@
                 <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
               </svg>
             </div>
-            <h3 class="glass-card__title" data-i18n="adv2_title">Direct import from social networks</h3>
+            <h3 class="glass-card__title" data-i18n="adv2_title">Paste a link, get a sticker</h3>
             <p class="glass-card__body" data-i18n="adv2_body">
-              Share a link from YouTube, TikTok, Instagram, Twitter/X, or Facebook directly to Stickers ZNK and turn videos or photos into stickers in seconds.
+              Copy or share any post link from YouTube, TikTok, Instagram, X (Twitter), or Facebook and Stickers ZNK turns the photo, GIF, or video straight into a sticker—no screen recording or external downloaders.
             </p>
           </article>
 
@@ -239,9 +248,9 @@
                 <polygon points="5 3 19 12 5 21 5 3"/>
               </svg>
             </div>
-            <h3 class="glass-card__title" data-i18n="adv3_title">Smooth animated stickers up to 9.6s</h3>
+            <h3 class="glass-card__title" data-i18n="adv3_title">Smooth animations &amp; stickers with audio</h3>
             <p class="glass-card__body" data-i18n="adv3_body">
-              Hardware-accelerated encoding prevents frame freezes and automatically optimizes compression to meet WhatsApp's strict file limit.
+              Hardware-accelerated encoding keeps animated stickers fluid up to 9.6s (&lt; 500 KB), and now supports WhatsApp stickers with audio extracted from videos or attached manually.
             </p>
           </article>
         </div>
@@ -258,9 +267,9 @@
         </div>
 
         <div class="tabs-row" role="tablist" aria-label="Feature categories">
-          <button type="button" class="pill-tab is-active" data-tab="edicion" role="tab" aria-selected="true" data-i18n="tab_edit">Editing &amp; Crop</button>
-          <button type="button" class="pill-tab" data-tab="animados" role="tab" aria-selected="false" data-i18n="tab_video">Video &amp; Speed</button>
-          <button type="button" class="pill-tab" data-tab="packs" role="tab" aria-selected="false" data-i18n="tab_packs">Packs &amp; WhatsApp</button>
+          <button type="button" class="pill-tab is-active" data-tab="edicion" role="tab" aria-selected="true" data-i18n="tab_edit">Editing &amp; Audio</button>
+          <button type="button" class="pill-tab" data-tab="animados" role="tab" aria-selected="false" data-i18n="tab_video">Links, Video &amp; Speed</button>
+          <button type="button" class="pill-tab" data-tab="packs" role="tab" aria-selected="false" data-i18n="tab_packs">Packs &amp; Backups</button>
         </div>
 
         <div id="tab-edicion" class="tab-panel is-active" role="tabpanel">
@@ -273,12 +282,30 @@
           <article class="glass-card">
             <h3 class="glass-card__title" data-i18n="feat_e2_title">Fast background removal</h3>
             <p class="glass-card__body" data-i18n="feat_e2_body">
-              Optionally enable the background remover with tolerance control to clean uniform backgrounds instantly and preview transparency before saving.
+              Optionally enable the background remover with tolerance control to clean flat-color backgrounds instantly and preview transparency before saving.
+            </p>
+          </article>
+          <article class="glass-card">
+            <h3 class="glass-card__title" data-i18n="feat_e3_title">Stickers with audio for WhatsApp</h3>
+            <p class="glass-card__body" data-i18n="feat_e3_body">
+              Attach sound to static or animated stickers, or keep the original audio when importing videos and social links—automatically synced and optimized for WhatsApp.
+            </p>
+          </article>
+          <article class="glass-card">
+            <h3 class="glass-card__title" data-i18n="feat_e4_title">Clean edges, no ugly white borders</h3>
+            <p class="glass-card__body" data-i18n="feat_e4_body">
+              Your stickers keep crisp transparent edges without forced white outlines, watermarks, or extra visual noise when sent in WhatsApp chats.
             </p>
           </article>
         </div>
 
         <div id="tab-animados" class="tab-panel" role="tabpanel">
+          <article class="glass-card">
+            <h3 class="glass-card__title" data-i18n="feat_v0_title">One-paste social link importer</h3>
+            <p class="glass-card__body" data-i18n="feat_v0_body">
+              Paste or share a URL from YouTube, TikTok, Instagram, X (Twitter), or Facebook to convert photos, GIFs, or videos directly into stickers—without downloading full videos to your gallery.
+            </p>
+          </article>
           <article class="glass-card">
             <h3 class="glass-card__title" data-i18n="feat_v1_title">0.5x to 3.0x speed with live preview</h3>
             <p class="glass-card__body" data-i18n="feat_v1_body">
@@ -291,9 +318,21 @@
               Set a custom max limit under 9.6s when creating an animated pack, or adjust each sticker's duration while always staying compliant with WhatsApp rules.
             </p>
           </article>
+          <article class="glass-card">
+            <h3 class="glass-card__title" data-i18n="feat_v3_title">Hardware-encoded fluidity</h3>
+            <p class="glass-card__body" data-i18n="feat_v3_body">
+              Native Android decoding prevents frozen frames on social videos and automatically balances frame rate and compression to stay safely under 500 KB.
+            </p>
+          </article>
         </div>
 
         <div id="tab-packs" class="tab-panel" role="tabpanel">
+          <article class="glass-card">
+            <h3 class="glass-card__title" data-i18n="feat_p0_title">Your pack name, author &amp; tray icon</h3>
+            <p class="glass-card__body" data-i18n="feat_p0_body">
+              Edit the pack name and author freely without forced app signatures, and pick any sticker in your pack or any gallery image as your custom tray icon.
+            </p>
+          </article>
           <article class="glass-card">
             <h3 class="glass-card__title" data-i18n="feat_p1_title">Export even with 1 or 2 stickers</h3>
             <p class="glass-card__body" data-i18n="feat_p1_body">
@@ -301,9 +340,15 @@
             </p>
           </article>
           <article class="glass-card">
-            <h3 class="glass-card__title" data-i18n="feat_p2_title">.zip backups and batch management</h3>
+            <h3 class="glass-card__title" data-i18n="feat_p2_title">Portable .zip backups</h3>
             <p class="glass-card__body" data-i18n="feat_p2_body">
-              Move stickers between packs, customize your tray icon, sort or search collections, and export portable .zip backups.
+              Export your packs to a portable .zip backup and restore them anytime—so switching to a new phone never means losing your custom sticker collections.
+            </p>
+          </article>
+          <article class="glass-card">
+            <h3 class="glass-card__title" data-i18n="feat_p3_title">Focused workspace, zero store junk</h3>
+            <p class="glass-card__body" data-i18n="feat_p3_body">
+              No community store cluttering your screen: move stickers between packs, search, sort, and batch-manage your own collections in a clean interface.
             </p>
           </article>
         </div>
@@ -384,15 +429,19 @@
           </ul>
         </div>
 
-        <section id="faq" class="faq-box" aria-label="Frequently asked questions">
-          <h3 class="faq-box__title" data-i18n="faq_title">Frequently asked questions</h3>
+        <section id="faq" class="faq-box" aria-labelledby="faq-heading">
+          <h3 id="faq-heading" class="faq-box__title" data-i18n="faq_title">Frequently asked questions</h3>
           <details class="faq-item">
             <summary data-i18n="faq_q1">Is Stickers ZNK free and ad-free?</summary>
             <p data-i18n="faq_a1">Yes. Stickers ZNK is 100% free, open source under the MIT License, has zero ads, no watermarks, and requires no account. All media processing runs locally on your Android device.</p>
           </details>
           <details class="faq-item">
-            <summary data-i18n="faq_q2">Is the Stickers ZNK APK safe to install?</summary>
-            <p data-i18n="faq_a2">Yes. The full source code is publicly auditable on GitHub under the MIT License, and each release APK is scanned with VirusTotal. Google Play Protect may display a generic warning only because the app is distributed directly via GitHub Releases instead of the Play Store.</p>
+            <summary data-i18n="faq_q2">Is the Stickers ZNK APK safe to install and where does the download come from?</summary>
+            <p data-i18n="faq_a2">Yes. The full source code is publicly auditable on GitHub under the MIT License, and each release APK (&lt; 20 MB) is scanned with VirusTotal. The download links on this page do not host files on external third-party servers: they connect directly to the official GitHub Releases asset. Google Play Protect may display a generic warning only because the app is distributed via GitHub Releases instead of the Play Store.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="faq_q4">Why does the app use clipboard and gallery permissions?</summary>
+            <p data-i18n="faq_a4">Clipboard access is used strictly when you tap paste to import social media links directly and create stickers without downloading videos through external websites or filling up your phone gallery. Gallery access is used solely so you can pick your own photos, videos, or GIFs to turn into stickers.</p>
           </details>
           <details class="faq-item">
             <summary data-i18n="faq_q3">Which social networks can I import videos or photos from?</summary>
@@ -455,8 +504,11 @@
       </div>
       <div class="footer__bottom">
         <span data-i18n="footer_copy">Stickers ZNK — Open source under the MIT License.</span>
-        <span data-i18n="footer_disclaimer">Independent project not affiliated with WhatsApp LLC or Meta Platforms.</span>
+        <span data-i18n="footer_disclaimer">Android only. Independent project not affiliated with WhatsApp LLC or Meta Platforms.</span>
       </div>
+      <p class="footer__legal" data-i18n="footer_legal">
+        Stickers ZNK is a general-purpose creation tool for Android intended for your own media or content you have permission to use. Users are solely responsible for respecting copyright and applicable laws when importing or creating stickers.
+      </p>
     </div>
   </footer>
 
