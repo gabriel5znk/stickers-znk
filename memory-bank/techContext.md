@@ -1,4 +1,4 @@
-# Tech Context: StickerForge
+# Tech Context: Stickers ZNK
 
 ## Stack Tecnologico
 - **Plataforma**: Android Nativo
@@ -33,6 +33,12 @@
   - `READ_MEDIA_IMAGES` y `READ_MEDIA_VIDEO` para Android 13+ (API 33+).
   - `READ_EXTERNAL_STORAGE` para versiones anteriores a Android 13.
   - No requiere permisos de almacenamiento para archivos internos de la app.
+
+## Firma de Release y Entorno de Compilacion
+- **Release Keystore**: Los binarios oficiales (`./gradlew assembleRelease`) se firman automaticamente mediante `signingConfigs.create("release")` en `app/build.gradle.kts`, leyendo credenciales desde `keystore.properties` (en la raiz del proyecto, excluido en `.gitignore`).
+  - Ruta local esperada del keystore en la maquina de compilacion: `~/keystores/stickers-znk-release.jks` (alias `stickers-znk`, certificado `CN=gabriel5znk, OU=Stickers ZNK, O=Stickers ZNK`).
+  - Si un colaborador compila sin `keystore.properties`, Gradle hace fallback automatico a `debug` para no romper compilaciones locales.
+- **Convivencia Debug / Release (nota a futuro)**: Actualmente `debug` y `release` comparten `applicationId = "com.stickerforge.app"`, por lo que no pueden coexistir simultaneamente en el mismo dispositivo. A futuro, si se desea instalar ambas a la vez para pruebas en un telefono con la version oficial instalada, se puede anadir `applicationIdSuffix = ".debug"` en `buildTypes.debug` (ajustando `contentProviderAuthority` y nombre visible de debug).
 
 ## Restricciones de Implementacion (Do-Not-Touch)
 - No utilizar Java.
