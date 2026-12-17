@@ -29,6 +29,8 @@ out/
 
 # Local configuration file (contains Android SDK path and local secrets)
 local.properties
+.env
+.env.*
 
 # Log files
 *.log

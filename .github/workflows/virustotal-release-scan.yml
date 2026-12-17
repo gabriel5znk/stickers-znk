@@ -16,6 +16,8 @@ permissions:
 jobs:
   scan-apk:
     runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Determine release tag
         id: meta
@@ -60,7 +62,11 @@ jobs:
           FILE_SIZE=$(stat -c%s "$APK_FILE")
           if [ "$FILE_SIZE" -gt 33554432 ]; then
             UPLOAD_URL=$(curl -sS -H "x-apikey: $VT_API_KEY" \
-              "https://www.virustotal.com/api/v3/files/upload_url" | jq -r '.data')
+              "https://www.virustotal.com/api/v3/files/upload_url" | jq -r '.data // empty')
+            if [ -z "$UPLOAD_URL" ]; then
+              echo "::warning::Failed to obtain VirusTotal large-file upload URL."
+              exit 0
+            fi
           else
             UPLOAD_URL="https://www.virustotal.com/api/v3/files"
           fi
@@ -75,10 +81,11 @@ jobs:
             exit 0
           fi
 
+          echo "VT_SUBMITTED=true" >> "$GITHUB_ENV"
           echo "VirusTotal scan submitted successfully: $VT_URL"
 
       - name: Append SHA-256 and VirusTotal link to GitHub Release
-        if: env.APK_SHA256 != ''
+        if: env.APK_SHA256 != '' && env.VT_SUBMITTED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
