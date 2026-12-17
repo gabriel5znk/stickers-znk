@@ -5,13 +5,17 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
@@ -19,9 +23,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stickerforge.app.domain.SocialPlatform
+import com.stickerforge.app.domain.UniversalMediaResolver
 import com.stickerforge.app.model.PackStickerItem
 import com.stickerforge.app.ui.theme.*
 import com.stickerforge.app.util.tr
@@ -33,10 +40,13 @@ fun StickerAudioDialog(
     onDismiss: () -> Unit,
     onAttachAudio: (Uri) -> Unit,
     onRemoveAudio: () -> Unit,
-    onDownloadOriginalAudio: (() -> Unit)? = null
+    onDownloadOriginalAudio: (() -> Unit)? = null,
+    onAttachAudioFromUrl: ((String) -> Unit)? = null
 ) {
     var isPlaying by remember { mutableStateOf(false) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var audioUrlInput by remember { mutableStateOf("") }
+    val clipboardManager = LocalClipboardManager.current
 
     fun stopPlayback() {
         try {
@@ -90,7 +100,9 @@ fun StickerAudioDialog(
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (stickerItem.hasSound && stickerItem.soundFile != null) {
@@ -158,8 +170,8 @@ fun StickerAudioDialog(
                 } else {
                     Text(
                         text = tr(
-                            "Este sticker no tiene audio. Puedes adjuntar un archivo de audio (MP3, M4A, OGG o WAV). Se recortara automaticamente a un maximo de 9.6 segundos.",
-                            "This sticker has no audio. You can attach an audio file (MP3, M4A, OGG, or WAV). It will be automatically trimmed to a maximum of 9.6 seconds."
+                            "Este sticker no tiene audio. Puedes adjuntar un archivo local (MP3, M4A, OGG o WAV) o extraer el audio desde un enlace de YouTube u otra red. Se ajustara automaticamente a un maximo de 9.6 segundos.",
+                            "This sticker has no audio. You can attach a local file (MP3, M4A, OGG, or WAV) or extract audio from a YouTube or social media link. It will be automatically trimmed to a maximum of 9.6 seconds."
                         ),
                         color = TextSecondary,
                         fontSize = 13.sp,
@@ -180,11 +192,96 @@ fun StickerAudioDialog(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = if (stickerItem.hasSound) {
-                            tr("Reemplazar audio", "Replace audio")
+                            tr("Reemplazar con archivo local", "Replace with local file")
                         } else {
                             tr("Adjuntar archivo de audio", "Attach audio file")
                         }
                     )
+                }
+
+                if (onAttachAudioFromUrl != null) {
+                    val trimmedUrl = audioUrlInput.trim()
+                    val detectedPlatform = remember(trimmedUrl) {
+                        if (trimmedUrl.isBlank()) SocialPlatform.UNKNOWN
+                        else UniversalMediaResolver.detectPlatform(trimmedUrl)
+                    }
+                    val hasValidUrl = trimmedUrl.contains("http://", ignoreCase = true) ||
+                        trimmedUrl.contains("https://", ignoreCase = true)
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                    Text(
+                        text = tr("Importar audio desde enlace (URL)", "Import audio from link (URL)"),
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp
+                    )
+
+                    OutlinedTextField(
+                        value = audioUrlInput,
+                        onValueChange = { audioUrlInput = it },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(
+                                text = tr("Pega enlace de YouTube, TikTok, IG, X...", "Paste YouTube, TikTok, IG, X link..."),
+                                fontSize = 12.sp,
+                                color = TextSecondary
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
+                                    if (clipText.isNotEmpty()) {
+                                        audioUrlInput = clipText
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentPaste,
+                                    contentDescription = tr("Pegar enlace", "Paste link"),
+                                    tint = AccentTeal
+                                )
+                            }
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AccentTeal,
+                            unfocusedBorderColor = TextSecondary.copy(alpha = 0.4f),
+                            focusedTextColor = TextPrimary,
+                            unfocusedTextColor = TextPrimary
+                        )
+                    )
+
+                    if (trimmedUrl.isNotBlank() && detectedPlatform != SocialPlatform.UNKNOWN) {
+                        Text(
+                            text = tr(
+                                "Detectado: ${detectedPlatform.localizedName()}",
+                                "Detected: ${detectedPlatform.localizedName()}"
+                            ),
+                            color = EmeraldLight,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            stopPlayback()
+                            onAttachAudioFromUrl(trimmedUrl)
+                            onDismiss()
+                        },
+                        enabled = hasValidUrl,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AccentTeal),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Link,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(tr("Extraer audio del enlace", "Extract audio from link"))
+                    }
                 }
 
                 val sourceUrl = remember(stickerItem.name) { stickerItem.extractSourceUrl() }

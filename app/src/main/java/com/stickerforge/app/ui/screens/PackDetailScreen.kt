@@ -514,6 +514,9 @@ fun PackDetailScreen(
                 },
                 onDownloadOriginalAudio = {
                     viewModel.attachOriginalAudioFromSourceUrl(context, currentSticker.id)
+                },
+                onAttachAudioFromUrl = { audioUrl ->
+                    viewModel.attachAudioFromUrl(context, currentSticker.id, audioUrl)
                 }
             )
         } else {

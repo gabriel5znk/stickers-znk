@@ -188,9 +188,11 @@ object StickerPackBackupManager {
             zipOut.write(manifestBytes)
             zipOut.closeEntry()
 
-            // 3. Escribir todos los archivos multimedia (WebP y tray icons)
+            // 3. Escribir todos los archivos multimedia (WebP, audios y tray icons) evitando entradas duplicadas
             val buffer = ByteArray(8192)
+            val writtenZipPaths = mutableSetOf<String>()
             for (item in filesToWrite) {
+                if (!writtenZipPaths.add(item.zipPath)) continue
                 zipOut.putNextEntry(ZipEntry(item.zipPath))
                 FileInputStream(item.sourceFile).use { fis ->
                     var read: Int
@@ -248,7 +250,8 @@ object StickerPackBackupManager {
                 val destinationFile = File(tempImportDir, entryName)
 
                 // Validacion canonica de ruta
-                if (!destinationFile.canonicalPath.startsWith(tempImportDir.canonicalPath)) {
+                val canonicalTempPrefix = tempImportDir.canonicalPath + File.separator
+                if (!destinationFile.canonicalPath.startsWith(canonicalTempPrefix)) {
                     zipIn.closeEntry()
                     continue
                 }
@@ -349,8 +352,9 @@ object StickerPackBackupManager {
                         val soundRelativePath = sObj.optString("sound_file_name", "")
                         if (!sIsPlaceholder && soundRelativePath.isNotBlank() && !soundRelativePath.contains("..")) {
                             val extractedSound = File(tempImportDir, soundRelativePath)
+                            val canonicalTempPrefix = tempImportDir.canonicalPath + File.separator
                             if (extractedSound.exists() &&
-                                extractedSound.canonicalPath.startsWith(tempImportDir.canonicalPath) &&
+                                extractedSound.canonicalPath.startsWith(canonicalTempPrefix) &&
                                 StickerAudioProcessor.isSupportedAudioFileName(extractedSound.name)
                             ) {
                                 val soundExt = if (extractedSound.name.endsWith(".m4a", ignoreCase = true)) "m4a" else "opus"

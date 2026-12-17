@@ -170,4 +170,104 @@ class StickerPackBackupManagerTest {
         )
         assertTrue(result is BackupImportResult.Error)
     }
+
+    @Test
+    fun testExportAndImportAudioStickersRoundTrip() {
+        val sticker1File = File(testFilesDir, "sticker_audio_1.webp").apply { writeBytes("webp_1".toByteArray()) }
+        val sticker2File = File(testFilesDir, "sticker_audio_2.webp").apply { writeBytes("webp_2".toByteArray()) }
+        val sticker3File = File(testFilesDir, "sticker_silent_3.webp").apply { writeBytes("webp_3".toByteArray()) }
+        val m4aFile = File(testFilesDir, "sound_clip_a.m4a").apply { writeBytes("fake_m4a_payload".toByteArray()) }
+        val opusFile = File(testFilesDir, "sound_clip_b.opus").apply { writeBytes("fake_opus_payload".toByteArray()) }
+
+        val itemM4a = PackStickerItem(
+            id = "s_m4a",
+            sourceUri = mockUri,
+            processedSticker = ProcessedSticker(file = sticker1File, uri = mockUri, sizeBytes = sticker1File.length()),
+            isAnimated = true,
+            name = "M4A Sticker",
+            emojis = listOf("\uD83D\uDD0A"),
+            soundFile = m4aFile,
+            soundDurationMs = 4320L,
+            soundSizeBytes = m4aFile.length()
+        )
+        val itemOpus = PackStickerItem(
+            id = "s_opus",
+            sourceUri = mockUri,
+            processedSticker = ProcessedSticker(file = sticker2File, uri = mockUri, sizeBytes = sticker2File.length()),
+            isAnimated = true,
+            name = "Opus Sticker",
+            emojis = listOf("\uD83C\uDFB5"),
+            soundFile = opusFile,
+            soundDurationMs = 2150L,
+            soundSizeBytes = opusFile.length()
+        )
+        val itemSilent = PackStickerItem(
+            id = "s_silent",
+            sourceUri = mockUri,
+            processedSticker = ProcessedSticker(file = sticker3File, uri = mockUri, sizeBytes = sticker3File.length()),
+            isAnimated = true,
+            name = "Silent Sticker",
+            emojis = listOf("\uD83D\uDD07")
+        )
+        // Also test duplicate sound file reference does not crash ZIP export
+        val itemDuplicateAudioRef = itemM4a.copy(id = "s_m4a_dup", name = "M4A Duplicate Ref")
+
+        val pack = StickerPack(
+            id = "pack_audio_backup",
+            identifier = "znk_pack_audio_backup",
+            name = "Audio Backup Pack",
+            isAnimated = true,
+            stickers = listOf(itemM4a, itemOpus, itemSilent, itemDuplicateAudioRef)
+        )
+
+        val outStream = ByteArrayOutputStream()
+        val exportResult = StickerPackBackupManager.exportPacksToZip(listOf(pack), outStream)
+        assertTrue(exportResult is BackupExportResult.Success)
+        val zipBytes = outStream.toByteArray()
+
+        val zipIn = ZipInputStream(ByteArrayInputStream(zipBytes))
+        val entryNames = mutableListOf<String>()
+        var entry = zipIn.nextEntry
+        while (entry != null) {
+            entryNames.add(entry.name)
+            zipIn.closeEntry()
+            entry = zipIn.nextEntry
+        }
+        zipIn.close()
+        assertTrue(entryNames.any { it.endsWith("sounds/sound_clip_a.m4a") })
+        assertTrue(entryNames.any { it.endsWith("sounds/sound_clip_b.opus") })
+
+        val importResult = StickerPackBackupManager.importPacksFromZip(
+            context = mockContext,
+            inputStream = ByteArrayInputStream(zipBytes),
+            existingIdentifiers = emptySet()
+        )
+        assertTrue(importResult is BackupImportResult.Success)
+        val importedPack = (importResult as BackupImportResult.Success).importedPacks.first()
+        assertEquals(4, importedPack.stickers.size)
+
+        val restoredM4a = importedPack.stickers[0]
+        assertTrue(restoredM4a.hasSound)
+        assertNotNull(restoredM4a.soundFile)
+        assertTrue(restoredM4a.soundFile!!.name.endsWith(".m4a"))
+        assertEquals("fake_m4a_payload", restoredM4a.soundFile!!.readText())
+        assertEquals(4320L, restoredM4a.soundDurationMs)
+        assertEquals(m4aFile.length(), restoredM4a.soundSizeBytes)
+
+        val restoredOpus = importedPack.stickers[1]
+        assertTrue(restoredOpus.hasSound)
+        assertNotNull(restoredOpus.soundFile)
+        assertTrue(restoredOpus.soundFile!!.name.endsWith(".opus"))
+        assertEquals("fake_opus_payload", restoredOpus.soundFile!!.readText())
+        assertEquals(2150L, restoredOpus.soundDurationMs)
+        assertEquals(opusFile.length(), restoredOpus.soundSizeBytes)
+
+        val restoredSilent = importedPack.stickers[2]
+        assertEquals(false, restoredSilent.hasSound)
+        assertEquals(null, restoredSilent.soundFile)
+
+        val restoredDup = importedPack.stickers[3]
+        assertTrue(restoredDup.hasSound)
+        assertEquals("fake_m4a_payload", restoredDup.soundFile!!.readText())
+    }
 }

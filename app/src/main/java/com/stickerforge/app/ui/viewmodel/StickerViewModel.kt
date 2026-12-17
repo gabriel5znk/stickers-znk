@@ -126,6 +126,7 @@ class StickerViewModel(
 ) : ViewModel() {
 
     private var appPreferences: AppPreferences? = null
+    private var appFilesDir: File? = null
     private val _uiState = MutableStateFlow(StickerUiState())
     val uiState: StateFlow<StickerUiState> = _uiState.asStateFlow()
 
@@ -140,6 +141,7 @@ class StickerViewModel(
     fun initRepository(context: Context) {
         if (this.repository != null) return
         val appContext = context.applicationContext
+        this.appFilesDir = appContext.filesDir
         val prefs = AppPreferences(appContext)
         this.appPreferences = prefs
         val savedLanguage = prefs.getAppLanguage()
@@ -154,6 +156,7 @@ class StickerViewModel(
         val repo = StickerPackRepository(appContext)
         this.repository = repo
         loadSavedData(repo)
+        cleanupStaleCacheFiles(appContext)
         checkForAppUpdate(appContext, isManualCheck = false)
     }
 
@@ -282,7 +285,7 @@ class StickerViewModel(
     }
 
     fun deletePack(packId: String) {
-        _uiState.value.packs.firstOrNull { it.id == packId }?.stickers?.forEach { deleteStickerSourceFile(it) }
+        _uiState.value.packs.firstOrNull { it.id == packId }?.let { deletePackFiles(it) }
         _uiState.update { state ->
             val updatedPacks = state.packs.filterNot { it.id == packId }
             val nextActiveId = if (state.activePackId == packId) {
@@ -302,7 +305,7 @@ class StickerViewModel(
     fun deletePacks(packIds: Set<String>) {
         if (packIds.isEmpty()) return
         _uiState.value.packs.filter { it.id in packIds }.forEach { pack ->
-            pack.stickers.forEach { deleteStickerSourceFile(it) }
+            deletePackFiles(pack)
         }
         _uiState.update { state ->
             val updatedPacks = state.packs.filterNot { it.id in packIds }
@@ -569,10 +572,12 @@ class StickerViewModel(
         }
 
         viewModelScope.launch {
+            var downloadedMediaFile: File? = null
             try {
                 val mediaResult = withContext(Dispatchers.IO) {
                     UniversalMediaResolver.resolveAndDownload(context, url, speedConfig)
                 }
+                downloadedMediaFile = mediaResult.file
 
                 val willBeAnimated = mediaResult.isVideo && currentPack.isAnimated
                 _uiState.update {
@@ -697,6 +702,8 @@ class StickerViewModel(
                     )
                 }
                 onError(msg)
+            } finally {
+                try { downloadedMediaFile?.delete() } catch (_: Exception) {}
             }
         }
     }
@@ -861,6 +868,18 @@ class StickerViewModel(
                     }
                     if (oldSoundToDelete != null && oldSoundToDelete.absolutePath != updatedSoundFile?.absolutePath) {
                         StickerAudioProcessor.deleteAudioFile(oldSoundToDelete)
+                    }
+                    val oldProcessedFile = currentSticker.processedSticker.file
+                    if (oldProcessedFile.absolutePath != reprocessed.file.absolutePath) {
+                        val isReferencedElsewhere = _uiState.value.packs.any { p ->
+                            p.stickers.any { s ->
+                                s.processedSticker.file.absolutePath == oldProcessedFile.absolutePath ||
+                                    s.sourceUri.path == oldProcessedFile.absolutePath
+                            }
+                        }
+                        if (!isReferencedElsewhere) {
+                            try { if (oldProcessedFile.exists()) oldProcessedFile.delete() } catch (_: Exception) {}
+                        }
                     }
                     persistCurrentState()
                 } else {
@@ -1188,10 +1207,12 @@ class StickerViewModel(
         }
 
         viewModelScope.launch {
+            var downloadedMediaFile: File? = null
             try {
                 val mediaResult = withContext(Dispatchers.IO) {
                     UniversalMediaResolver.resolveAndDownload(context, url, speedConfig)
                 }
+                downloadedMediaFile = mediaResult.file
 
                 val willBeAnimated = mediaResult.isVideo && pack.isAnimated
                 _uiState.update {
@@ -1318,6 +1339,8 @@ class StickerViewModel(
                     )
                 }
                 onError(errorMsg)
+            } finally {
+                try { downloadedMediaFile?.delete() } catch (_: Exception) {}
             }
         }
     }
@@ -2429,6 +2452,149 @@ class StickerViewModel(
     }
 
     /**
+     * Descarga el audio de una URL (YouTube, TikTok, Instagram, X/Twitter, Facebook o enlace directo)
+     * y lo adjunta al sticker seleccionado (estatico o animado), sincronizando el bucle si es animado.
+     */
+    fun attachAudioFromUrl(context: Context, stickerId: String, rawUrl: String) {
+        if (_uiState.value.isProcessing) {
+            _uiState.update {
+                it.copy(warningMessage = tr("Ya hay un procesamiento en curso. Espera a que termine.", "Processing is already in progress. Please wait."))
+            }
+            return
+        }
+        val activePack = _uiState.value.activePack
+        val targetSticker = activePack.stickers.firstOrNull { it.id == stickerId } ?: return
+        if (targetSticker.isPlaceholder) return
+
+        val extractedUrl = Regex("""https?://[^\s]+""").find(rawUrl.trim())?.value ?: rawUrl.trim()
+        if (!extractedUrl.startsWith("http://", ignoreCase = true) && !extractedUrl.startsWith("https://", ignoreCase = true)) {
+            _uiState.update {
+                it.copy(errorMessage = tr("Ingresa un enlace valido que comience con http:// o https://.", "Enter a valid link starting with http:// or https://."))
+            }
+            return
+        }
+
+        val platform = UniversalMediaResolver.detectPlatform(extractedUrl)
+        _uiState.update {
+            it.copy(
+                isProcessing = true,
+                processingProgress = tr(
+                    "Descargando audio desde ${platform.localizedName()}...",
+                    "Downloading audio from ${platform.localizedName()}..."
+                ),
+                errorMessage = null
+            )
+        }
+
+        viewModelScope.launch {
+            var downloadedFile: File? = null
+            try {
+                val mediaResult = withContext(Dispatchers.IO) {
+                    UniversalMediaResolver.resolveAndDownloadAudio(context, extractedUrl)
+                }
+                downloadedFile = mediaResult.file
+
+                val targetMaxAudioMs = if (targetSticker.isAnimated) {
+                    com.stickerforge.app.domain.AnimatedWebpEncoder
+                        .readAnimatedWebpDurationMs(targetSticker.processedSticker.file)
+                        .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+                        ?: StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
+                } else {
+                    StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
+                }
+
+                val result = StickerAudioProcessor.processAudioFromUri(
+                    context = context,
+                    sourceUri = Uri.fromFile(mediaResult.file),
+                    maxDurationMs = targetMaxAudioMs,
+                    padToTargetDuration = targetSticker.isAnimated
+                )
+
+                result.fold(
+                    onSuccess = { processedAudio ->
+                        if (targetSticker.isAnimated) {
+                            withContext(Dispatchers.IO) {
+                                com.stickerforge.app.domain.AnimatedWebpEncoder.syncAnimatedWebpDurationMs(
+                                    webpFile = targetSticker.processedSticker.file,
+                                    targetDurationMs = processedAudio.durationMs,
+                                    leadingPrimingMs = processedAudio.primingDelayMs
+                                )
+                            }
+                        }
+                        val previousSound = targetSticker.soundFile
+                        _uiState.update { state ->
+                            val currentActive = state.activePack
+                            val updatedStickers = currentActive.stickers.map { item ->
+                                if (item.id == stickerId) {
+                                    item.copy(
+                                        soundFile = processedAudio.file,
+                                        soundDurationMs = processedAudio.durationMs,
+                                        soundSizeBytes = processedAudio.sizeBytes
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                            val updatedPack = currentActive.copy(
+                                stickers = updatedStickers,
+                                imageDataVersion = currentActive.nextImageDataVersion(),
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            val updatedPacks = state.packs.map { p ->
+                                if (p.id == updatedPack.id) updatedPack else p
+                            }
+                            val updatedEditing = if (state.editingSticker?.id == stickerId) {
+                                updatedStickers.firstOrNull { it.id == stickerId }
+                            } else {
+                                state.editingSticker
+                            }
+                            val secLabel = String.format(java.util.Locale.US, "%.1fs", processedAudio.durationMs / 1000.0)
+                            state.copy(
+                                isProcessing = false,
+                                processingProgress = "",
+                                packs = updatedPacks,
+                                editingSticker = updatedEditing,
+                                statusMessage = tr(
+                                    "Audio importado desde ${mediaResult.platform.localizedName()} ($secLabel).",
+                                    "Audio imported from ${mediaResult.platform.localizedName()} ($secLabel)."
+                                )
+                            )
+                        }
+                        if (previousSound != null && previousSound.absolutePath != processedAudio.file.absolutePath) {
+                            StickerAudioProcessor.deleteAudioFile(previousSound)
+                        }
+                        persistCurrentState()
+                    },
+                    onFailure = { error ->
+                        val msg = if (error is NoAudioTrackException) {
+                            tr("El enlace no contiene pista de audio.", "The link does not contain an audio track.")
+                        } else {
+                            tr("No se pudo extraer el audio del enlace: ${error.message ?: "error"}", "Could not extract audio from link: ${error.message ?: "error"}")
+                        }
+                        _uiState.update {
+                            it.copy(isProcessing = false, processingProgress = "", errorMessage = msg)
+                        }
+                    }
+                )
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isProcessing = false,
+                        processingProgress = "",
+                        errorMessage = tr(
+                            "Error al descargar audio del enlace: ${e.message ?: "desconocido"}",
+                            "Error downloading audio from link: ${e.message ?: "unknown"}"
+                        )
+                    )
+                }
+            } finally {
+                try { downloadedFile?.delete() } catch (_: Exception) {}
+                _uiState.update { it.copy(isProcessing = false, processingProgress = "") }
+            }
+        }
+    }
+
+    /**
      * Extrae el audio sincronizado con el PTS inicial del video y su velocidad efectiva,
      * y bloquea la duracion exacta de los chunks ANMF del WebP animado a la duracion real
      * decodificada del archivo .m4a/.opus resultante (eliminando la deriva acumulada en bucle).
@@ -2497,12 +2663,72 @@ class StickerViewModel(
         }
     }
 
+    private fun cleanupStaleCacheFiles(appContext: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                // Limpiar APK descargado de actualizaciones previas (~12 MB)
+                val cachedUpdateApk = File(appContext.cacheDir, "updates/update.apk")
+                if (cachedUpdateApk.exists()) {
+                    cachedUpdateApk.delete()
+                }
+                // Limpiar archivos temporales de descargas/importaciones huerfanos (> 6 horas)
+                val cutoffMs = System.currentTimeMillis() - (6L * 60L * 60L * 1000L)
+                val tempPrefixes = listOf(
+                    "youtube_", "twitter_temp_", "tiktok_media_",
+                    "fb_media_", "instagram_", "direct_media_", "import_"
+                )
+                appContext.cacheDir.listFiles()?.forEach { file ->
+                    val name = file.name
+                    if (tempPrefixes.any { name.startsWith(it) } && file.lastModified() < cutoffMs) {
+                        if (file.isDirectory) file.deleteRecursively() else file.delete()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun deletePackFiles(pack: StickerPack) {
+        pack.stickers.forEach { deleteStickerSourceFile(it) }
+        try {
+            val tray = pack.trayImageFile
+            if (tray != null && tray.exists()) {
+                val trayShared = _uiState.value.packs.any { other ->
+                    other.id != pack.id && other.trayImageFile?.absolutePath == tray.absolutePath
+                }
+                if (!trayShared) tray.delete()
+            }
+        } catch (_: Exception) {}
+        try {
+            val filesDir = appFilesDir
+            if (filesDir != null && pack.identifier.isNotBlank()) {
+                val exportedPackDir = File(filesDir, "packs/${pack.identifier}")
+                if (exportedPackDir.exists() && exportedPackDir.isDirectory) {
+                    exportedPackDir.deleteRecursively()
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun deleteStickerSourceFile(sticker: PackStickerItem) {
         try {
             if (sticker.sourceUri.scheme == "file" && sticker.sourceUri.path != null) {
                 val f = File(sticker.sourceUri.path!!)
                 if (f.exists() && (f.name.startsWith("source_") || f.name.startsWith("base_"))) {
                     f.delete()
+                }
+            }
+        } catch (ignored: Exception) {}
+        try {
+            val processedFile = sticker.processedSticker.file
+            if (processedFile.exists() && processedFile.name.startsWith("sticker_")) {
+                val sharedElsewhere = _uiState.value.packs.any { p ->
+                    p.stickers.any { other ->
+                        other.id != sticker.id && other.processedSticker.file.absolutePath == processedFile.absolutePath
+                    }
+                }
+                if (!sharedElsewhere) {
+                    processedFile.delete()
                 }
             }
         } catch (ignored: Exception) {}

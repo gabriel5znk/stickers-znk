@@ -1,8 +1,8 @@
 # Progress: Stickers ZNK
 
 ## Estado General del Proyecto
-- **Fase actual**: Version `1.5.0` (`versionCode 7`) cerrada (`RELEASED` en `releases/v1.5.0.md`, fecha `2026-12-16`): **Stickers con Audio** para WhatsApp con sincronizacion exacta A/V en bucle, rebrand completo a **Stickers ZNK** (`gabriel5znk/stickers-znk`), idioma ingles por defecto en Android y GitHub Pages, aviso legal de primer inicio (`LegalDisclaimerDialog`), pagina oficial renovada con transparencia para IAs y automatizacion de analisis VirusTotal en GitHub Actions (110 pruebas unitarias superadas y APK release listo).
-- **Estado de entrega**: Todas las fases del PRD mas Stickers Animados, Stickers con Audio sincronizados, Respaldo ZIP, actualizacion in-app y pagina oficial completos y listos para publicar `v1.5.0`.
+- **Fase actual**: Version `1.5.1` (`versionCode 8`) cerrada (`RELEASED` en `releases/v1.5.1.md`, fecha `2026-12-17`): importacion de audio desde enlaces (YouTube solo-audio y redes sociales), firma de produccion dedicada (Release Keystore), endurecimiento y test de respaldos `.zip` con audio y limpieza automatica de cache y archivos huerfanos (111 pruebas unitarias superadas y APK release firmado).
+- **Estado de entrega**: Todas las fases del PRD mas Stickers Animados, Stickers con Audio sincronizados (local, original y desde URL), Respaldo ZIP, actualizacion in-app, firma de produccion y pagina oficial completos y listos para publicar `v1.5.1`.
 - **Estado de documentacion**: Memory Bank y directorio `releases/` completamente actualizados y alineados.
 
 ## Estado de Fases y Funcionalidades
@@ -113,5 +113,5 @@
 - [x] 83 pruebas unitarias ejecutadas y superadas al 100%.
 
 ## Problemas Conocidos / Bloqueos
-- Ningun bloqueo activo. 110 pruebas unitarias superadas al 100% y APK de release `v1.5.0` compilado.
+- Ningun bloqueo activo. 111 pruebas unitarias superadas al 100% y APK de release `v1.5.1` compilado y firmado con keystore de produccion.
 

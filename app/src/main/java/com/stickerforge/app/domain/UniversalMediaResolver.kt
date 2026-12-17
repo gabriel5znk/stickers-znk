@@ -59,9 +59,39 @@ object UniversalMediaResolver {
     fun isDirectMediaUrl(url: String): Boolean {
         val lower = url.trim().lowercase()
         return lower.endsWith(".mp4") || lower.endsWith(".webm") ||
+                lower.endsWith(".mp3") || lower.endsWith(".m4a") ||
+                lower.endsWith(".ogg") || lower.endsWith(".opus") ||
+                lower.endsWith(".wav") ||
                 lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
                 lower.endsWith(".png") || lower.endsWith(".webp") ||
                 lower.endsWith(".gif") || lower.contains("mime_type=video_mp4")
+    }
+
+    /**
+     * Resuelve y descarga un archivo multimedia optimizado para extraccion de audio.
+     * En YouTube prioriza streams solo-audio (mas rapidos y livianos); en otras plataformas reutiliza el resolver estandar.
+     */
+    fun resolveAndDownloadAudio(
+        context: Context,
+        inputUrl: String
+    ): UniversalMediaResult {
+        val trimmed = inputUrl.trim()
+        if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) {
+            throw IllegalArgumentException("La URL debe comenzar con http:// o https://")
+        }
+        if (YouTubeMediaResolver.isYouTubeUrl(trimmed)) {
+            val ytResult = YouTubeMediaResolver.resolveAndDownloadAudio(context, trimmed)
+            return UniversalMediaResult(
+                file = ytResult.file,
+                platform = SocialPlatform.YOUTUBE,
+                username = ytResult.author,
+                title = ytResult.title,
+                defaultEmoji = SocialPlatform.YOUTUBE.defaultEmoji,
+                isVideo = ytResult.isVideo,
+                isPhotoCollection = false
+            )
+        }
+        return resolveAndDownload(context, trimmed, VideoSpeedConfig())
     }
 
     /**

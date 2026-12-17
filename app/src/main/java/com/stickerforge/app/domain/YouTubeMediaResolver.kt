@@ -22,6 +22,8 @@ object YouTubeMediaResolver {
 
     // Limite rapido inicial (2.5 MB) para descargas rapidas a 1.0x (cubre holgadamente los 9.6s de WhatsApp en menos de 1 segundo)
     const val FAST_DOWNLOAD_LIMIT_BYTES = 2500 * 1024L // 2.5 MB
+    // Limite ligero para streams solo-audio de YouTube (800 KB cubren ~50s a 128 kbps)
+    const val AUDIO_DOWNLOAD_LIMIT_BYTES = 800 * 1024L // 800 KB
     // Limite maximo de descarga para videos que requieren mas datos o modos de aceleracion de video completo
     const val MAX_VIDEO_DOWNLOAD_BYTES = 10 * 1024 * 1024L // 10 MB
     private const val CONNECT_TIMEOUT_MS = 15000
@@ -277,6 +279,73 @@ object YouTubeMediaResolver {
         )
     }
 
+    /**
+     * Resuelve y descarga priorizando pistas solo-audio (audio/mp4 AAC o audio/webm Opus) de un video o Short
+     * de YouTube para extraer su sonido de forma ultrarrapida, con fallback automatico a streams muxed/Cobalt/Invidious.
+     */
+    fun resolveAndDownloadAudio(
+        context: Context,
+        inputUrl: String,
+        targetMaxBytes: Long = AUDIO_DOWNLOAD_LIMIT_BYTES
+    ): YouTubeMediaResult {
+        val trimmed = inputUrl.trim()
+        DiagnosticLogger.log("YouTubeResolver", "resolveAndDownloadAudio iniciado para: $trimmed")
+
+        if (!trimmed.startsWith("http://", ignoreCase = true) && !trimmed.startsWith("https://", ignoreCase = true)) {
+            throw IllegalArgumentException("La URL debe comenzar con http:// o https://")
+        }
+        if (!isYouTubeUrl(trimmed)) {
+            throw IllegalArgumentException("La URL proporcionada no parece ser un enlace valido de YouTube.")
+        }
+        val videoId = extractVideoId(trimmed)
+        if (videoId.isNullOrBlank()) {
+            throw IllegalArgumentException("No se encontro un ID de video de YouTube valido en el enlace.")
+        }
+
+        var downloadedFile: File? = null
+        var videoTitle: String? = null
+        var authorName: String? = null
+
+        try {
+            val innertubeAudio = resolveViaInnertubeIosAudioCandidates(videoId)
+            if (innertubeAudio != null && innertubeAudio.candidates.isNotEmpty()) {
+                videoTitle = innertubeAudio.title
+                authorName = innertubeAudio.author
+                for (candidate in innertubeAudio.candidates) {
+                    try {
+                        val isMuxed = candidate.label.startsWith("Muxed")
+                        val limit = if (isMuxed) FAST_DOWNLOAD_LIMIT_BYTES else targetMaxBytes
+                        DiagnosticLogger.log("YouTubeResolver", "Intentando descarga audio Innertube (${candidate.label})...")
+                        val file = downloadVideoWithSafetyLimit(context, candidate.url, limit)
+                        if (file.exists() && file.length() > 0L) {
+                            downloadedFile = file
+                            DiagnosticLogger.log("YouTubeResolver", "Audio Innertube descargado con exito (${candidate.label}, ${file.length()} bytes)")
+                            break
+                        }
+                    } catch (e: Exception) {
+                        DiagnosticLogger.log("YouTubeResolver", "Fallo descarga audio Innertube (${candidate.label}): ${e.message}")
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            DiagnosticLogger.log("YouTubeResolver", "Innertube audio excepcion: ${e.message}")
+        }
+
+        if (downloadedFile != null && downloadedFile.exists() && downloadedFile.length() > 0L) {
+            normalizeMp4Brands(downloadedFile)
+            return YouTubeMediaResult(
+                file = downloadedFile,
+                author = authorName,
+                title = videoTitle,
+                isVideo = false
+            )
+        }
+
+        // Fallback completo al pipeline estandar (muxed / Cobalt v10 / Invidious)
+        DiagnosticLogger.log("YouTubeResolver", "Fallback a resolveAndDownload estandar para extraer audio...")
+        return resolveAndDownload(context, trimmed, FAST_DOWNLOAD_LIMIT_BYTES)
+    }
+
     private fun openVideoConnection(downloadUrl: String, rangeLimitBytes: Long?): HttpURLConnection {
         val url = URL(downloadUrl)
         return (url.openConnection() as HttpURLConnection).apply {
@@ -406,6 +475,110 @@ object YouTubeMediaResolver {
                 null
             }
         } catch (e: Exception) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    /**
+     * Resuelve candidatos de solo-audio (audio/mp4 AAC primero, luego audio/webm Opus y finalmente muxed MP4)
+     * desde Innertube iOS Player API para extraccion rapida de sonido.
+     */
+    fun resolveViaInnertubeIosAudioCandidates(videoId: String): InnertubeResponse? {
+        var conn: HttpURLConnection? = null
+        return try {
+            val endpoint = "https://www.youtube.com/youtubei/v1/player"
+            val payload = JSONObject().apply {
+                put("context", JSONObject().apply {
+                    put("client", JSONObject().apply {
+                        put("clientName", "IOS")
+                        put("clientVersion", "20.10.4")
+                        put("deviceMake", "Apple")
+                        put("deviceModel", "iPhone16,2")
+                        put("userAgent", IOS_USER_AGENT)
+                        put("osName", "iPhone")
+                        put("osVersion", "18.3.2")
+                        put("hl", "en")
+                        put("gl", "US")
+                    })
+                })
+                put("videoId", videoId)
+                put("contentCheckOk", true)
+                put("racyCheckOk", true)
+            }.toString()
+
+            val url = URL(endpoint)
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("User-Agent", IOS_USER_AGENT)
+                setRequestProperty("X-YouTube-Client-Name", "5")
+                setRequestProperty("X-YouTube-Client-Version", "20.10.4")
+                instanceFollowRedirects = true
+            }
+
+            conn.outputStream.bufferedWriter().use { it.write(payload) }
+
+            if (conn.responseCode in 200..299) {
+                val jsonStr = conn.inputStream.bufferedReader().use { it.readText() }
+                val root = JSONObject(jsonStr)
+                val status = root.optJSONObject("playabilityStatus")?.optString("status")
+                if (status != "OK") return null
+
+                val details = root.optJSONObject("videoDetails")
+                val title = details?.optString("title")?.ifBlank { null }
+                val author = details?.optString("author")?.ifBlank { null }
+                val streamingData = root.optJSONObject("streamingData") ?: return null
+
+                val candidateList = mutableListOf<InnertubeCandidate>()
+                val adaptive = streamingData.optJSONArray("adaptiveFormats")
+                if (adaptive != null) {
+                    val mp4Audio = mutableListOf<JSONObject>()
+                    val webmAudio = mutableListOf<JSONObject>()
+                    for (i in 0 until adaptive.length()) {
+                        val f = adaptive.optJSONObject(i) ?: continue
+                        val sUrl = f.optString("url")
+                        val mime = f.optString("mimeType")
+                        if (sUrl.isBlank()) continue
+                        when {
+                            mime.startsWith("audio/mp4", ignoreCase = true) -> mp4Audio.add(f)
+                            mime.startsWith("audio/webm", ignoreCase = true) -> webmAudio.add(f)
+                        }
+                    }
+                    mp4Audio.sortedByDescending { it.optInt("bitrate", 0) }.forEach { f ->
+                        candidateList.add(InnertubeCandidate(f.optString("url"), "Audio MP4 ${f.optInt("bitrate", 0) / 1000}kbps"))
+                    }
+                    webmAudio.sortedByDescending { it.optInt("bitrate", 0) }.forEach { f ->
+                        candidateList.add(InnertubeCandidate(f.optString("url"), "Audio WebM ${f.optInt("bitrate", 0) / 1000}kbps"))
+                    }
+                }
+
+                // Fallback: formatos muxed (audio + video combinados)
+                val formats = streamingData.optJSONArray("formats")
+                if (formats != null) {
+                    for (i in 0 until formats.length()) {
+                        val f = formats.optJSONObject(i) ?: continue
+                        val sUrl = f.optString("url")
+                        val mime = f.optString("mimeType")
+                        if (sUrl.isNotBlank() && mime.contains("video/mp4", ignoreCase = true)) {
+                            candidateList.add(InnertubeCandidate(sUrl, "Muxed ${f.optString("qualityLabel")}"))
+                        }
+                    }
+                }
+
+                if (candidateList.isNotEmpty()) {
+                    InnertubeResponse(candidateList, title, author)
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
             null
         } finally {
             conn?.disconnect()

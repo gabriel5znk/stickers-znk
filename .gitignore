@@ -47,6 +47,7 @@ google-services.json
 # Signing files
 *.jks
 *.keystore
+keystore.properties
 
 # Native build cache
 .cxx/
