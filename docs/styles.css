@@ -839,7 +839,11 @@ a:hover {
   .mobile-pp-banner {
     display: flex;
     justify-content: center;
-    padding: 4px 20px 12px;
+    padding: 24px 20px 0;
+  }
+
+  .mobile-pp-banner + .section {
+    padding-top: 24px;
   }
 
   .section {

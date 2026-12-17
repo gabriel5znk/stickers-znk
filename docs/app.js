@@ -9,7 +9,6 @@
     "https://github.com/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest/download/app-release.apk";
   const FALLBACK_RELEASE_URL =
     "https://github.com/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest";
-  const LOCAL_APK_PATH = "./app-release.apk";
   const LANG_STORAGE_KEY = "stickers_znk_docs_lang";
 
   const ALLOWED_HOSTS = new Set([
@@ -246,16 +245,7 @@
   }
 
   function isSafeDownloadTarget(rawUrl) {
-    return rawUrl === LOCAL_APK_PATH || isSafeHttpsUrl(rawUrl);
-  }
-
-  async function checkLocalApkAvailable() {
-    try {
-      const res = await fetch(LOCAL_APK_PATH, { method: "HEAD" });
-      return res.ok;
-    } catch (_) {
-      return false;
-    }
+    return isSafeHttpsUrl(rawUrl);
   }
 
   function formatBytesToMb(bytes) {
@@ -336,11 +326,6 @@
     const vtLinkEl = document.getElementById("virustotal-report-link");
     const notesListEl = document.getElementById("release-notes-list");
 
-    const localApkReady = await checkLocalApkAvailable();
-    if (localApkReady) {
-      updateDownloadTargets(LOCAL_APK_PATH, "", "");
-    }
-
     try {
       const response = await fetch(LATEST_API_URL, {
         headers: {
@@ -367,10 +352,9 @@
           return a && typeof a.name === "string" && a.name.toLowerCase().endsWith(".apk");
         });
 
-      const remoteApkUrl = apkAsset && typeof apkAsset.browser_download_url === "string"
+      const apkUrl = apkAsset && typeof apkAsset.browser_download_url === "string"
         ? apkAsset.browser_download_url
         : FALLBACK_APK_URL;
-      const apkUrl = localApkReady ? LOCAL_APK_PATH : remoteApkUrl;
       const sizeLabel = apkAsset ? formatBytesToMb(apkAsset.size) : "";
 
       lastReleaseName = releaseName;
@@ -390,7 +374,7 @@
         }
       }
     } catch (_) {
-      updateDownloadTargets(localApkReady ? LOCAL_APK_PATH : FALLBACK_APK_URL, "", "");
+      updateDownloadTargets(FALLBACK_APK_URL, "", "");
       if (githubLinkEl) {
         githubLinkEl.setAttribute("href", FALLBACK_RELEASE_URL);
       }
