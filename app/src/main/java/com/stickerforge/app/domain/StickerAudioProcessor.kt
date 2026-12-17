@@ -21,7 +21,8 @@ import kotlin.math.roundToInt
 data class ProcessedStickerAudio(
     val file: File,
     val durationMs: Long,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val primingDelayMs: Long = 0L
 )
 
 class NoAudioTrackException(message: String = "No audio track found") : Exception(message)
@@ -45,6 +46,8 @@ object StickerAudioProcessor {
     const val TARGET_SAMPLE_RATE_OPUS = 48_000
     const val TARGET_SAMPLE_RATE_AAC = 44_100
     private const val OPUS_FRAME_SAMPLES_20MS = 960
+    private const val AAC_FRAME_SAMPLES = 1024
+    private const val MAX_ENCODED_DURATION_MS = 9800L
     private const val CODEC_TIMEOUT_US = 10_000L
 
     fun getSoundsDir(context: Context): File {
@@ -71,14 +74,19 @@ object StickerAudioProcessor {
     suspend fun processAudioFromUri(
         context: Context,
         sourceUri: Uri,
-        maxDurationMs: Long = MAX_WHATSAPP_AUDIO_DURATION_MS
+        maxDurationMs: Long = MAX_WHATSAPP_AUDIO_DURATION_MS,
+        videoStartPtsUs: Long = 0L,
+        speedMultiplier: Float = 1.0f,
+        padToTargetDuration: Boolean = false
     ): Result<ProcessedStickerAudio> = withContext(Dispatchers.Default) {
+        val effectiveSpeed = speedMultiplier.coerceIn(0.5f, 3.0f)
         val effectiveMaxMs = maxDurationMs.coerceIn(500L, MAX_WHATSAPP_AUDIO_DURATION_MS)
+        val sourceMaxMs = kotlin.math.round(effectiveMaxMs * effectiveSpeed.toDouble()).toLong().coerceAtLeast(500L)
         val soundsDir = getSoundsDir(context)
         val token = UUID.randomUUID().toString().replace("-", "").take(12)
 
         try {
-            val decoded = decodeAudioTrackToMonoPcm(context, sourceUri, effectiveMaxMs)
+            val decoded = decodeAudioTrackToMonoPcm(context, sourceUri, sourceMaxMs, videoStartPtsUs)
                 ?: return@withContext Result.failure(NoAudioTrackException())
 
             if (decoded.pcmSamples.isEmpty() || decoded.durationMs <= 0L) {
@@ -88,15 +96,22 @@ object StickerAudioProcessor {
             // Ruta principal (compatible con Android 8-16): AAC-LC en MP4 (.m4a) sin edit list (edts/elst).
             // Evita los problemas de granule positions del OggWriter de Android MediaMuxer.
             val m4aFile = File(soundsDir, "sound_$token.m4a")
-            val resampledAac = resampleMonoPcm(decoded.pcmSamples, decoded.sampleRate, TARGET_SAMPLE_RATE_AAC)
-            val aacOk = try {
-                encodeMonoPcmToAacM4a(resampledAac, TARGET_SAMPLE_RATE_AAC, m4aFile)
+            val effectiveSrcRate = if (kotlin.math.abs(effectiveSpeed - 1.0f) > 0.01f) {
+                kotlin.math.round(decoded.sampleRate * effectiveSpeed.toDouble()).toInt().coerceAtLeast(1000)
+            } else {
+                decoded.sampleRate
+            }
+            val resampledRaw = resampleMonoPcm(decoded.pcmSamples, effectiveSrcRate, TARGET_SAMPLE_RATE_AAC)
+            val targetAacSamples = ((TARGET_SAMPLE_RATE_AAC.toLong() * effectiveMaxMs) / 1000L).toInt().coerceAtLeast(AAC_FRAME_SAMPLES)
+            val preparedAac = padOrTrimMonoPcm(resampledRaw, targetAacSamples, padIfShorter = padToTargetDuration)
+            val aacEncode = try {
+                encodeMonoPcmToAacM4a(preparedAac, TARGET_SAMPLE_RATE_AAC, m4aFile)
             } catch (_: Exception) {
                 deleteAudioFile(m4aFile)
-                false
+                EncodeResult(false, 0)
             }
 
-            if (aacOk && m4aFile.exists() && m4aFile.length() > 0L) {
+            if (aacEncode.success && aacEncode.writtenFrames > 0 && m4aFile.exists() && m4aFile.length() > 0L) {
                 // Sanitizar edit list (edts/elst) y normalizar marca ftyp a "M4A " para compatibilidad estricta con WhatsApp
                 val rawBytes = m4aFile.readBytes()
                 val withoutElst = if (containsMp4EditList(rawBytes)) {
@@ -110,8 +125,22 @@ object StickerAudioProcessor {
                 val finalM4aBytes = m4aFile.readBytes()
                 val hasElst = containsMp4EditList(finalM4aBytes)
                 val isValidMp4 = isMp4(finalM4aBytes)
-                val measuredDurationMs = readMediaDurationMs(m4aFile).takeIf { it > 0L }
+                // Duracion exacta decodificada por ExoPlayer/MediaPlayer al reproducir en bucle sin edts/elst:
+                // exactamente writtenFrames * 1024 muestras a 44100 Hz.
+                val exactDecodedDurationMs = kotlin.math.round(
+                    (aacEncode.writtenFrames.toDouble() * AAC_FRAME_SAMPLES * 1000.0) / TARGET_SAMPLE_RATE_AAC.toDouble()
+                ).toLong()
+                val containerDurationMs = readMp4TrackDurationMs(finalM4aBytes)
+                val measuredDurationMs = exactDecodedDurationMs.takeIf { it > 0L }
+                    ?: containerDurationMs.takeIf { it > 0L }
+                    ?: readMediaDurationMs(m4aFile).takeIf { it > 0L }
                     ?: decoded.durationMs.coerceAtMost(effectiveMaxMs)
+
+                val rawInputFrames = (preparedAac.size + AAC_FRAME_SAMPLES - 1) / AAC_FRAME_SAMPLES
+                val extraPrimingFrames = (aacEncode.writtenFrames - rawInputFrames).coerceAtLeast(0)
+                val primingDelayMs = ((extraPrimingFrames.toLong() * AAC_FRAME_SAMPLES * 1000L) / TARGET_SAMPLE_RATE_AAC)
+                    .coerceIn(0L, 60L)
+
                 val issues = if (!isValidMp4) {
                     listOf("Invalid MP4/M4A header")
                 } else {
@@ -122,7 +151,8 @@ object StickerAudioProcessor {
                         ProcessedStickerAudio(
                             file = m4aFile,
                             durationMs = measuredDurationMs,
-                            sizeBytes = m4aFile.length()
+                            sizeBytes = m4aFile.length(),
+                            primingDelayMs = primingDelayMs
                         )
                     )
                 }
@@ -135,8 +165,10 @@ object StickerAudioProcessor {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val opusFile = File(soundsDir, "sound_$token.opus")
                 val opusOk = try {
-                    val resampled = resampleMonoPcm(decoded.pcmSamples, decoded.sampleRate, TARGET_SAMPLE_RATE_OPUS)
-                    encodeMonoPcmToOpusOgg(resampled, TARGET_SAMPLE_RATE_OPUS, opusFile)
+                    val resampled = resampleMonoPcm(decoded.pcmSamples, effectiveSrcRate, TARGET_SAMPLE_RATE_OPUS)
+                    val targetOpusSamples = ((TARGET_SAMPLE_RATE_OPUS.toLong() * effectiveMaxMs) / 1000L).toInt().coerceAtLeast(OPUS_FRAME_SAMPLES_20MS)
+                    val preparedOpus = padOrTrimMonoPcm(resampled, targetOpusSamples, padIfShorter = padToTargetDuration)
+                    encodeMonoPcmToOpusOgg(preparedOpus, TARGET_SAMPLE_RATE_OPUS, opusFile).success
                 } catch (_: Exception) {
                     deleteAudioFile(opusFile)
                     false
@@ -180,10 +212,16 @@ object StickerAudioProcessor {
         val durationMs: Long
     )
 
+    private data class EncodeResult(
+        val success: Boolean,
+        val writtenFrames: Int
+    )
+
     private fun decodeAudioTrackToMonoPcm(
         context: Context,
         sourceUri: Uri,
-        maxDurationMs: Long
+        maxDurationMs: Long,
+        videoStartPtsUs: Long = 0L
     ): DecodedMonoPcm? {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
@@ -227,6 +265,9 @@ object StickerAudioProcessor {
             var inputDone = false
             var outputDone = false
             var totalMonoSamples = 0
+            var firstInputSampleTimeUs = -1L
+            var alignmentResolved = false
+            var leadingSamplesToSkip = 0
 
             while (!outputDone) {
                 if (!inputDone) {
@@ -235,7 +276,15 @@ object StickerAudioProcessor {
                         val inBuffer = decoder.getInputBuffer(inIndex)!!
                         val sampleSize = extractor.readSampleData(inBuffer, 0)
                         val sampleTimeUs = extractor.sampleTime
-                        if (sampleSize < 0 || sampleTimeUs > maxDurationUs + 500_000L) {
+                        if (sampleSize >= 0 && firstInputSampleTimeUs < 0L) {
+                            firstInputSampleTimeUs = sampleTimeUs
+                        }
+                        val relativeInputUs = if (firstInputSampleTimeUs >= 0L) {
+                            (sampleTimeUs - firstInputSampleTimeUs).coerceAtLeast(0L)
+                        } else {
+                            0L
+                        }
+                        if (sampleSize < 0 || relativeInputUs > maxDurationUs + 600_000L) {
                             decoder.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
@@ -266,13 +315,44 @@ object StickerAudioProcessor {
 
                             val monoChunk = downmixPcm16ToMono(chunk, channelCount)
                             val currentMaxMonoSamples = ((sampleRate.toLong() * maxDurationMs) / 1000L).toInt().coerceAtLeast(1)
+
+                            // Alinear el instante t=0 del audio con el PTS del primer cuadro de video mostrado
+                            if (!alignmentResolved) {
+                                alignmentResolved = true
+                                val outPtsUs = bufferInfo.presentationTimeUs
+                                val deltaPtsUs = outPtsUs - videoStartPtsUs
+                                if (kotlin.math.abs(deltaPtsUs) <= 1_000_000L) {
+                                    if (deltaPtsUs < -2_000L) {
+                                        // Audio comienza antes del video (o muestras de priming negativas): descartar exceso inicial
+                                        leadingSamplesToSkip = (((-deltaPtsUs) * sampleRate.toLong()) / 1_000_000L).toInt()
+                                    } else if (deltaPtsUs > 2_000L) {
+                                        // Audio comienza ligeramente despues del primer cuadro de video: anteponer silencio exacto
+                                        val leadSilenceSamples = ((deltaPtsUs.coerceAtMost(500_000L) * sampleRate.toLong()) / 1_000_000L)
+                                            .toInt()
+                                            .coerceAtMost(currentMaxMonoSamples)
+                                        if (leadSilenceSamples > 0) {
+                                            pcmOut.write(ByteArray(leadSilenceSamples * 2))
+                                            totalMonoSamples += leadSilenceSamples
+                                        }
+                                    }
+                                }
+                            }
+
+                            var startOffset = 0
+                            if (leadingSamplesToSkip > 0) {
+                                val skipNow = min(leadingSamplesToSkip, monoChunk.size)
+                                startOffset = skipNow
+                                leadingSamplesToSkip -= skipNow
+                            }
+
+                            val availableInChunk = monoChunk.size - startOffset
                             val remainingSamples = currentMaxMonoSamples - totalMonoSamples
-                            val samplesToWrite = min(monoChunk.size, remainingSamples.coerceAtLeast(0))
+                            val samplesToWrite = min(availableInChunk, remainingSamples.coerceAtLeast(0))
                             if (samplesToWrite > 0) {
                                 val bytesToWrite = ByteArray(samplesToWrite * 2)
                                 val bb = ByteBuffer.wrap(bytesToWrite).order(ByteOrder.LITTLE_ENDIAN)
                                 for (i in 0 until samplesToWrite) {
-                                    bb.putShort(monoChunk[i])
+                                    bb.putShort(monoChunk[startOffset + i])
                                 }
                                 pcmOut.write(bytesToWrite)
                                 totalMonoSamples += samplesToWrite
@@ -306,8 +386,8 @@ object StickerAudioProcessor {
         monoSamples: ShortArray,
         sampleRate: Int,
         outputFile: File
-    ): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    ): EncodeResult {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return EncodeResult(false, 0)
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, sampleRate, 1).apply {
             setInteger(MediaFormat.KEY_BIT_RATE, OPUS_BITRATE_BPS)
             setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16 * 1024)
@@ -327,7 +407,7 @@ object StickerAudioProcessor {
         monoSamples: ShortArray,
         sampleRate: Int,
         outputFile: File
-    ): Boolean {
+    ): EncodeResult {
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, 1).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, AAC_BITRATE_BPS)
@@ -339,7 +419,8 @@ object StickerAudioProcessor {
             mimeType = MediaFormat.MIMETYPE_AUDIO_AAC,
             format = format,
             muxerFormat = MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
-            outputFile = outputFile
+            outputFile = outputFile,
+            chunkSamples = AAC_FRAME_SAMPLES
         )
     }
 
@@ -350,11 +431,12 @@ object StickerAudioProcessor {
         format: MediaFormat,
         muxerFormat: Int,
         outputFile: File,
-        chunkSamples: Int = 1024
-    ): Boolean {
+        chunkSamples: Int = AAC_FRAME_SAMPLES
+    ): EncodeResult {
         var encoder: MediaCodec? = null
         var muxer: MediaMuxer? = null
         var muxerStarted = false
+        var writtenFrames = 0
         try {
             encoder = MediaCodec.createEncoderByType(mimeType)
             encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -364,10 +446,12 @@ object StickerAudioProcessor {
             var trackIndex = -1
 
             val totalSamples = monoSamples.size
+            val maxAllowedFrames = ((MAX_ENCODED_DURATION_MS * sampleRate.toLong()) / (1000L * chunkSamples.toLong())).toInt().coerceAtLeast(1)
             var sampleOffset = 0
             var inputDone = false
             var outputDone = false
             val bufferInfo = MediaCodec.BufferInfo()
+            val writeInfo = MediaCodec.BufferInfo()
 
             while (!outputDone) {
                 if (!inputDone) {
@@ -376,13 +460,13 @@ object StickerAudioProcessor {
                         val inBuffer = encoder.getInputBuffer(inIndex)!!
                         inBuffer.clear()
                         if (sampleOffset >= totalSamples) {
-                            val ptsUs = (sampleOffset * 1_000_000L) / sampleRate
+                            val ptsUs = (sampleOffset.toLong() * 1_000_000L) / sampleRate
                             encoder.queueInputBuffer(inIndex, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
                             val maxSamplesForBuffer = inBuffer.capacity() / 2
                             val count = min(min(chunkSamples, maxSamplesForBuffer), totalSamples - sampleOffset)
-                            val ptsUs = (sampleOffset * 1_000_000L) / sampleRate
+                            val ptsUs = (sampleOffset.toLong() * 1_000_000L) / sampleRate
                             val bb = inBuffer.order(ByteOrder.LITTLE_ENDIAN)
                             for (i in 0 until count) {
                                 bb.putShort(monoSamples[sampleOffset + i])
@@ -406,20 +490,31 @@ object StickerAudioProcessor {
                         val outBuffer = encoder.getOutputBuffer(outIndex)
                         if (outBuffer != null && bufferInfo.size > 0 &&
                             (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0 &&
-                            muxerStarted && trackIndex >= 0
+                            muxerStarted && trackIndex >= 0 &&
+                            writtenFrames < maxAllowedFrames
                         ) {
                             outBuffer.position(bufferInfo.offset)
                             outBuffer.limit(bufferInfo.offset + bufferInfo.size)
-                            muxer.writeSampleData(trackIndex, outBuffer, bufferInfo)
+                            val cleanPtsUs = (writtenFrames.toLong() * chunkSamples.toLong() * 1_000_000L) / sampleRate
+                            writeInfo.set(
+                                bufferInfo.offset,
+                                bufferInfo.size,
+                                cleanPtsUs,
+                                bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()
+                            )
+                            muxer.writeSampleData(trackIndex, outBuffer, writeInfo)
+                            writtenFrames++
                         }
                         encoder.releaseOutputBuffer(outIndex, false)
-                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                        if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 ||
+                            writtenFrames >= maxAllowedFrames
+                        ) {
                             outputDone = true
                         }
                     }
                 }
             }
-            return muxerStarted
+            return EncodeResult(muxerStarted && writtenFrames > 0, writtenFrames)
         } finally {
             try { encoder?.stop() } catch (_: Exception) {}
             try { encoder?.release() } catch (_: Exception) {}
@@ -427,6 +522,49 @@ object StickerAudioProcessor {
                 if (muxerStarted) muxer?.stop()
             } catch (_: Exception) {}
             try { muxer?.release() } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Ajusta el arreglo PCM mono a exactamente [targetSamples] muestras:
+     * recorta si excede, o rellena con silencio al final si [padIfShorter] es true
+     * para que el audio complete exactamente el periodo del bucle del WebP animado.
+     */
+    fun padOrTrimMonoPcm(samples: ShortArray, targetSamples: Int, padIfShorter: Boolean): ShortArray {
+        val safeTarget = targetSamples.coerceAtLeast(1)
+        return when {
+            samples.size > safeTarget -> samples.copyOf(safeTarget)
+            padIfShorter && samples.size < safeTarget -> samples.copyOf(safeTarget)
+            else -> samples
+        }
+    }
+
+    /**
+     * Lee la duracion exacta del track de audio en milisegundos desde el atomo 'mdhd' de un MP4/M4A.
+     * Retorna -1L si no encuentra un atomo 'mdhd' valido.
+     */
+    fun readMp4TrackDurationMs(mp4Bytes: ByteArray): Long {
+        val mdhdOffset = findBoxOffset(mp4Bytes, 0, mp4Bytes.size, "mdhd")
+        if (mdhdOffset < 0 || mdhdOffset + 12 > mp4Bytes.size) return -1L
+        val boxSize = readUint32(mp4Bytes, mdhdOffset).toInt()
+        if (boxSize < 24 || mdhdOffset + boxSize > mp4Bytes.size) return -1L
+        val version = mp4Bytes[mdhdOffset + 8].toInt() and 0xFF
+        return when (version) {
+            0 -> {
+                if (boxSize < 32) return -1L
+                val timescale = readUint32(mp4Bytes, mdhdOffset + 20)
+                val duration = readUint32(mp4Bytes, mdhdOffset + 24)
+                if (timescale <= 0L) -1L else kotlin.math.round((duration.toDouble() * 1000.0) / timescale.toDouble()).toLong()
+            }
+            1 -> {
+                if (boxSize < 44) return -1L
+                val timescale = readUint32(mp4Bytes, mdhdOffset + 28)
+                val durationHi = readUint32(mp4Bytes, mdhdOffset + 32)
+                val durationLo = readUint32(mp4Bytes, mdhdOffset + 36)
+                val duration = (durationHi shl 32) or durationLo
+                if (timescale <= 0L) -1L else kotlin.math.round((duration.toDouble() * 1000.0) / timescale.toDouble()).toLong()
+            }
+            else -> -1L
         }
     }
 

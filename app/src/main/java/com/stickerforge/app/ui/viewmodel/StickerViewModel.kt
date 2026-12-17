@@ -478,15 +478,18 @@ class StickerViewModel(
                     if (processed != null) {
                         val baseFile = preserveMediaSourceFile(context, uri, processed.file, isAnim)
                         val extractedAudio = if (keepAudio && isAnim) {
-                            val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
-                                .readAnimatedWebpDurationMs(processed.file)
-                                .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
-                                ?: activePack.effectiveMaxDurationMs
-                            StickerAudioProcessor.processAudioFromUri(
+                            val audioSourceUri = if (baseFile != null && baseFile.exists() && baseFile.extension.equals("mp4", ignoreCase = true)) {
+                                Uri.fromFile(baseFile)
+                            } else {
+                                uri
+                            }
+                            extractAndSyncAnimatedAudio(
                                 context = context,
-                                sourceUri = uri,
-                                maxDurationMs = exactStickerDurationMs
-                            ).getOrNull()
+                                mediaSourceUri = audioSourceUri,
+                                webpFile = processed.file,
+                                fallbackMaxDurationMs = activePack.effectiveMaxDurationMs,
+                                speedConfig = speedConfig
+                            )
                         } else {
                             null
                         }
@@ -613,15 +616,13 @@ class StickerViewModel(
                     }.trim().take(125)
 
                     val extractedAudio = if (keepAudio && willBeAnimated) {
-                        val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
-                            .readAnimatedWebpDurationMs(processed.file)
-                            .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
-                            ?: currentPack.effectiveMaxDurationMs
-                        StickerAudioProcessor.processAudioFromUri(
+                        extractAndSyncAnimatedAudio(
                             context = context,
-                            sourceUri = Uri.fromFile(mediaResult.file),
-                            maxDurationMs = exactStickerDurationMs
-                        ).getOrNull()
+                            mediaSourceUri = Uri.fromFile(mediaResult.file),
+                            webpFile = processed.file,
+                            fallbackMaxDurationMs = currentPack.effectiveMaxDurationMs,
+                            speedConfig = speedConfig
+                        )
                     } else {
                         null
                     }
@@ -777,14 +778,67 @@ class StickerViewModel(
                 }
 
                 if (reprocessed != null) {
+                    var updatedSoundFile = currentSticker.soundFile
+                    var updatedSoundDurationMs = currentSticker.soundDurationMs
+                    var updatedSoundSizeBytes = currentSticker.soundSizeBytes
+                    var oldSoundToDelete: File? = null
+
+                    if (currentSticker.isAnimated && currentSticker.hasSound) {
+                        val localSourceFile = if (sourceUriToUse.scheme == "file" && sourceUriToUse.path != null) {
+                            File(sourceUriToUse.path!!)
+                        } else null
+                        val isVideoSource = localSourceFile?.exists() == true &&
+                            !localSourceFile.extension.equals("webp", ignoreCase = true) &&
+                            !localSourceFile.extension.equals("gif", ignoreCase = true)
+
+                        val reSyncedFromSource = if (isVideoSource) {
+                            extractAndSyncAnimatedAudio(
+                                context = context,
+                                mediaSourceUri = sourceUriToUse,
+                                webpFile = reprocessed.file,
+                                fallbackMaxDurationMs = packMaxDurationMs,
+                                speedConfig = speedConfig
+                            )
+                        } else {
+                            null
+                        }
+
+                        if (reSyncedFromSource != null) {
+                            oldSoundToDelete = currentSticker.soundFile
+                            updatedSoundFile = reSyncedFromSource.file
+                            updatedSoundDurationMs = reSyncedFromSource.durationMs
+                            updatedSoundSizeBytes = reSyncedFromSource.sizeBytes
+                        } else {
+                            val existingSound = currentSticker.soundFile
+                            if (existingSound != null && existingSound.exists()) {
+                                val reSyncedExisting = extractAndSyncAnimatedAudio(
+                                    context = context,
+                                    mediaSourceUri = Uri.fromFile(existingSound),
+                                    webpFile = reprocessed.file,
+                                    fallbackMaxDurationMs = packMaxDurationMs,
+                                    speedConfig = VideoSpeedConfig()
+                                )
+                                if (reSyncedExisting != null) {
+                                    oldSoundToDelete = existingSound
+                                    updatedSoundFile = reSyncedExisting.file
+                                    updatedSoundDurationMs = reSyncedExisting.durationMs
+                                    updatedSoundSizeBytes = reSyncedExisting.sizeBytes
+                                }
+                            }
+                        }
+                    }
+
                     _uiState.update { state ->
                         val activePack = state.activePack
                         val updatedStickers = activePack.stickers.map { item ->
                             if (item.id == currentSticker.id) {
                                 item.copy(
                                     sourceUri = sourceUriToUse,
-                                    processedSticker = reprocessed,
-                                    cropParams = newCropParameters
+                                    processedSticker = reprocessed.copy(sizeBytes = reprocessed.file.length()),
+                                    cropParams = newCropParameters,
+                                    soundFile = updatedSoundFile,
+                                    soundDurationMs = updatedSoundDurationMs,
+                                    soundSizeBytes = updatedSoundSizeBytes
                                 )
                             } else {
                                 item
@@ -804,6 +858,9 @@ class StickerViewModel(
                             packs = updatedPacks,
                             currentScreen = CurrentScreen.PACK_DETAIL
                         )
+                    }
+                    if (oldSoundToDelete != null && oldSoundToDelete.absolutePath != updatedSoundFile?.absolutePath) {
+                        StickerAudioProcessor.deleteAudioFile(oldSoundToDelete)
                     }
                     persistCurrentState()
                 } else {
@@ -1028,15 +1085,18 @@ class StickerViewModel(
                     if (processed != null) {
                         val baseFile = preserveMediaSourceFile(context, uri, processed.file, isAnim)
                         val extractedAudio = if (keepAudio && isAnim) {
-                            val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
-                                .readAnimatedWebpDurationMs(processed.file)
-                                .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
-                                ?: pack.effectiveMaxDurationMs
-                            StickerAudioProcessor.processAudioFromUri(
+                            val audioSourceUri = if (baseFile != null && baseFile.exists() && baseFile.extension.equals("mp4", ignoreCase = true)) {
+                                Uri.fromFile(baseFile)
+                            } else {
+                                uri
+                            }
+                            extractAndSyncAnimatedAudio(
                                 context = context,
-                                sourceUri = uri,
-                                maxDurationMs = exactStickerDurationMs
-                            ).getOrNull()
+                                mediaSourceUri = audioSourceUri,
+                                webpFile = processed.file,
+                                fallbackMaxDurationMs = pack.effectiveMaxDurationMs,
+                                speedConfig = speedConfig
+                            )
                         } else {
                             null
                         }
@@ -1175,15 +1235,13 @@ class StickerViewModel(
                     }.trim().take(125)
 
                     val extractedAudio = if (keepAudio && willBeAnimated) {
-                        val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
-                            .readAnimatedWebpDurationMs(processed.file)
-                            .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
-                            ?: pack.effectiveMaxDurationMs
-                        StickerAudioProcessor.processAudioFromUri(
+                        extractAndSyncAnimatedAudio(
                             context = context,
-                            sourceUri = Uri.fromFile(mediaResult.file),
-                            maxDurationMs = exactStickerDurationMs
-                        ).getOrNull()
+                            mediaSourceUri = Uri.fromFile(mediaResult.file),
+                            webpFile = processed.file,
+                            fallbackMaxDurationMs = pack.effectiveMaxDurationMs,
+                            speedConfig = speedConfig
+                        )
                     } else {
                         null
                     }
@@ -2090,10 +2148,20 @@ class StickerViewModel(
                 val result = StickerAudioProcessor.processAudioFromUri(
                     context = context,
                     sourceUri = audioUri,
-                    maxDurationMs = targetMaxAudioMs
+                    maxDurationMs = targetMaxAudioMs,
+                    padToTargetDuration = targetSticker.isAnimated
                 )
                 result.fold(
                     onSuccess = { processedAudio ->
+                        if (targetSticker.isAnimated) {
+                            withContext(Dispatchers.IO) {
+                                com.stickerforge.app.domain.AnimatedWebpEncoder.syncAnimatedWebpDurationMs(
+                                    webpFile = targetSticker.processedSticker.file,
+                                    targetDurationMs = processedAudio.durationMs,
+                                    leadingPrimingMs = processedAudio.primingDelayMs
+                                )
+                            }
+                        }
                         val previousSound = targetSticker.soundFile
                         _uiState.update { state ->
                             val currentActive = state.activePack
@@ -2226,11 +2294,6 @@ class StickerViewModel(
         viewModelScope.launch {
             var downloadedFile: File? = null
             try {
-                val mediaResult = withContext(Dispatchers.IO) {
-                    UniversalMediaResolver.resolveAndDownload(context, sourceUrl, VideoSpeedConfig())
-                }
-                downloadedFile = mediaResult.file
-
                 val targetMaxAudioMs = if (targetSticker.isAnimated) {
                     com.stickerforge.app.domain.AnimatedWebpEncoder
                         .readAnimatedWebpDurationMs(targetSticker.processedSticker.file)
@@ -2240,13 +2303,64 @@ class StickerViewModel(
                     StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS
                 }
 
-                val result = StickerAudioProcessor.processAudioFromUri(
-                    context = context,
-                    sourceUri = Uri.fromFile(mediaResult.file),
-                    maxDurationMs = targetMaxAudioMs
-                )
+                // 1. Intentar primero con el archivo de video local preservado (exactamente el mismo del que salio el WebP)
+                val localPreservedFile = if (targetSticker.sourceUri.scheme == "file" && targetSticker.sourceUri.path != null) {
+                    File(targetSticker.sourceUri.path!!).takeIf {
+                        it.exists() && it.length() > 0L &&
+                            !it.extension.equals("webp", ignoreCase = true) &&
+                            !it.extension.equals("gif", ignoreCase = true)
+                    }
+                } else null
+
+                val localResult = if (localPreservedFile != null) {
+                    val localUri = Uri.fromFile(localPreservedFile)
+                    val videoStartPtsUs = if (targetSticker.isAnimated) {
+                        withContext(Dispatchers.IO) {
+                            com.stickerforge.app.domain.AnimatedWebpEncoder.extractFirstVideoPtsUs(context, localUri)
+                        }
+                    } else 0L
+                    StickerAudioProcessor.processAudioFromUri(
+                        context = context,
+                        sourceUri = localUri,
+                        maxDurationMs = targetMaxAudioMs,
+                        videoStartPtsUs = videoStartPtsUs,
+                        padToTargetDuration = targetSticker.isAnimated
+                    )
+                } else null
+
+                val result = if (localResult != null && localResult.isSuccess) {
+                    localResult
+                } else {
+                    val mediaResult = withContext(Dispatchers.IO) {
+                        UniversalMediaResolver.resolveAndDownload(context, sourceUrl, VideoSpeedConfig())
+                    }
+                    downloadedFile = mediaResult.file
+                    val remoteUri = Uri.fromFile(mediaResult.file)
+                    val videoStartPtsUs = if (targetSticker.isAnimated) {
+                        withContext(Dispatchers.IO) {
+                            com.stickerforge.app.domain.AnimatedWebpEncoder.extractFirstVideoPtsUs(context, remoteUri)
+                        }
+                    } else 0L
+                    StickerAudioProcessor.processAudioFromUri(
+                        context = context,
+                        sourceUri = remoteUri,
+                        maxDurationMs = targetMaxAudioMs,
+                        videoStartPtsUs = videoStartPtsUs,
+                        padToTargetDuration = targetSticker.isAnimated
+                    )
+                }
+
                 result.fold(
                     onSuccess = { processedAudio ->
+                        if (targetSticker.isAnimated) {
+                            withContext(Dispatchers.IO) {
+                                com.stickerforge.app.domain.AnimatedWebpEncoder.syncAnimatedWebpDurationMs(
+                                    webpFile = targetSticker.processedSticker.file,
+                                    targetDurationMs = processedAudio.durationMs,
+                                    leadingPrimingMs = processedAudio.primingDelayMs
+                                )
+                            }
+                        }
                         val previousSound = targetSticker.soundFile
                         _uiState.update { state ->
                             val currentActive = state.activePack
@@ -2311,6 +2425,75 @@ class StickerViewModel(
                 try { downloadedFile?.delete() } catch (_: Exception) {}
                 _uiState.update { it.copy(isProcessing = false, processingProgress = "") }
             }
+        }
+    }
+
+    /**
+     * Extrae el audio sincronizado con el PTS inicial del video y su velocidad efectiva,
+     * y bloquea la duracion exacta de los chunks ANMF del WebP animado a la duracion real
+     * decodificada del archivo .m4a/.opus resultante (eliminando la deriva acumulada en bucle).
+     */
+    private suspend fun extractAndSyncAnimatedAudio(
+        context: Context,
+        mediaSourceUri: Uri,
+        webpFile: File,
+        fallbackMaxDurationMs: Long,
+        speedConfig: VideoSpeedConfig = VideoSpeedConfig()
+    ): com.stickerforge.app.domain.ProcessedStickerAudio? {
+        val exactStickerDurationMs = com.stickerforge.app.domain.AnimatedWebpEncoder
+            .readAnimatedWebpDurationMs(webpFile)
+            .takeIf { it in 500L..StickerAudioProcessor.MAX_WHATSAPP_AUDIO_DURATION_MS }
+            ?: fallbackMaxDurationMs
+
+        val effectiveSpeed = withContext(Dispatchers.IO) {
+            if (speedConfig.mode == com.stickerforge.app.model.VideoDurationMode.TRUNCATE_AT_MAX &&
+                kotlin.math.abs(speedConfig.speedMultiplier - 1.0f) < 0.01f
+            ) {
+                1.0f
+            } else {
+                val sourceDurMs = readSourceVideoDurationMs(context, mediaSourceUri)
+                    .takeIf { it > 0L } ?: exactStickerDurationMs
+                speedConfig.calculateEffectiveMultiplier(sourceDurMs, fallbackMaxDurationMs)
+            }
+        }
+
+        val videoStartPtsUs = withContext(Dispatchers.IO) {
+            com.stickerforge.app.domain.AnimatedWebpEncoder.extractFirstVideoPtsUs(context, mediaSourceUri)
+        }
+
+        val processedAudio = StickerAudioProcessor.processAudioFromUri(
+            context = context,
+            sourceUri = mediaSourceUri,
+            maxDurationMs = exactStickerDurationMs,
+            videoStartPtsUs = videoStartPtsUs,
+            speedMultiplier = effectiveSpeed,
+            padToTargetDuration = true
+        ).getOrNull() ?: return null
+
+        withContext(Dispatchers.IO) {
+            com.stickerforge.app.domain.AnimatedWebpEncoder.syncAnimatedWebpDurationMs(
+                webpFile = webpFile,
+                targetDurationMs = processedAudio.durationMs,
+                leadingPrimingMs = processedAudio.primingDelayMs
+            )
+        }
+        return processedAudio
+    }
+
+    private fun readSourceVideoDurationMs(context: Context, uri: Uri): Long {
+        val retriever = android.media.MediaMetadataRetriever()
+        return try {
+            if (uri.scheme == "file" && uri.path != null) {
+                retriever.setDataSource(uri.path!!)
+            } else {
+                retriever.setDataSource(context, uri)
+            }
+            retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
         }
     }
 

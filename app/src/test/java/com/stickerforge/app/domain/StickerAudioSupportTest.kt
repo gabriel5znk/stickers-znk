@@ -124,6 +124,42 @@ class StickerAudioSupportTest {
     }
 
     @Test
+    fun `padOrTrimMonoPcm pads shorter audio with silence and trims excess samples`() {
+        val shortSamples = shortArrayOf(100, -200, 300)
+        val padded = StickerAudioProcessor.padOrTrimMonoPcm(shortSamples, targetSamples = 5, padIfShorter = true)
+        assertEquals(5, padded.size)
+        assertEquals(100.toShort(), padded[0])
+        assertEquals(300.toShort(), padded[2])
+        assertEquals(0.toShort(), padded[3])
+        assertEquals(0.toShort(), padded[4])
+
+        val untouched = StickerAudioProcessor.padOrTrimMonoPcm(shortSamples, targetSamples = 5, padIfShorter = false)
+        assertEquals(3, untouched.size)
+
+        val trimmed = StickerAudioProcessor.padOrTrimMonoPcm(shortSamples, targetSamples = 2, padIfShorter = true)
+        assertEquals(2, trimmed.size)
+        assertEquals((-200).toShort(), trimmed[1])
+    }
+
+    @Test
+    fun `readMp4TrackDurationMs parses mdhd v0 timescale and duration accurately`() {
+        // mdhd v0 payload: version/flags(4) + creation(4) + modification(4) + timescale(4) + duration(4) + lang/predef(4) = 24 bytes
+        val mdhdPayload = ByteBuffer.allocate(24).order(ByteOrder.BIG_ENDIAN)
+            .putInt(0)       // version 0, flags 0
+            .putInt(0)       // creation time
+            .putInt(0)       // modification time
+            .putInt(44_100)  // timescale 44100 Hz
+            .putInt(223_232) // 218 AAC frames * 1024 samples = 5061.95 ms -> 5062 ms
+            .putInt(0)       // language + pre_defined
+            .array()
+        val mdiaBox = buildBox("mdia", buildBox("mdhd", mdhdPayload))
+        val trakBox = buildBox("trak", mdiaBox)
+        val moovBox = buildBox("moov", trakBox)
+
+        assertEquals(5062L, StickerAudioProcessor.readMp4TrackDurationMs(moovBox))
+    }
+
+    @Test
     fun `ContentsJsonGenerator includes sound_file only for stickers with audio`() {
         val tempDir = createTempDirectory("audio_contents_test").toFile()
         try {

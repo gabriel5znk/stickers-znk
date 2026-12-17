@@ -69,7 +69,7 @@ object StickerPackStorage {
             val srcFile = sticker.processedSticker.file
             val destFile = File(packDir, srcFile.name)
             if (srcFile.exists()) {
-                if (!destFile.exists() || destFile.length() != srcFile.length()) {
+                if (!destFile.exists() || destFile.length() != srcFile.length() || srcFile.lastModified() > destFile.lastModified()) {
                     srcFile.copyTo(destFile, overwrite = true)
                 }
             }
@@ -77,7 +77,7 @@ object StickerPackStorage {
             if (sticker.hasSound && srcSound != null) {
                 activeSoundNames.add(srcSound.name)
                 val destSound = File(packDir, srcSound.name)
-                if (!destSound.exists() || destSound.length() != srcSound.length()) {
+                if (!destSound.exists() || destSound.length() != srcSound.length() || srcSound.lastModified() > destSound.lastModified()) {
                     srcSound.copyTo(destSound, overwrite = true)
                 }
             }

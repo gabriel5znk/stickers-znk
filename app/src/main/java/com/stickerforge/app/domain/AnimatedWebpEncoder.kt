@@ -42,8 +42,107 @@ object AnimatedWebpEncoder {
 
     data class AnimationFrames(
         val frames: List<Bitmap>,
-        val frameDurationMs: Int
+        val frameDurationMs: Int,
+        val frameDurationsMs: List<Int> = List(frames.size) { frameDurationMs },
+        val firstVideoPtsUs: Long = 0L
     )
+
+    /**
+     * Calcula duraciones exactas por fotograma (en ms) usando redondeo acumulativo (Bresenham)
+     * para que cada cuadro aparezca en su timestamp exacto del video original y la suma total
+     * coincida al milisegundo con [totalOutputDurationMs], evitando deriva por truncamiento entero.
+     */
+    fun computeExactFrameDurationsMs(
+        framePtsUs: List<Long>,
+        totalOutputDurationMs: Long,
+        speedMultiplier: Float = 1.0f,
+        minFrameMs: Int = 20
+    ): List<Int> {
+        val count = framePtsUs.size
+        if (count <= 0) return emptyList()
+        val safeSpeed = speedMultiplier.coerceIn(0.25f, 4.0f).toDouble()
+        val safeMinMs = minFrameMs.coerceAtLeast(10)
+        val safeTotalMs = totalOutputDurationMs.coerceAtLeast((count * safeMinMs).toLong())
+        if (count == 1) return listOf(safeTotalMs.toInt())
+
+        val firstPtsUs = framePtsUs.first()
+        val targetStartsMs = LongArray(count) { idx ->
+            val relUs = (framePtsUs[idx] - firstPtsUs).coerceAtLeast(0L)
+            kotlin.math.round(relUs / (1000.0 * safeSpeed)).toLong()
+        }
+
+        val result = IntArray(count)
+        var cumulativeMs = 0L
+        for (i in 0 until count) {
+            val desiredEndMs = if (i < count - 1) targetStartsMs[i + 1] else safeTotalMs
+            val minRemainingMs = (count - 1 - i) * safeMinMs.toLong()
+            val maxAllowedEndMs = safeTotalMs - minRemainingMs
+            val clampedEndMs = if (i == count - 1) {
+                safeTotalMs
+            } else {
+                desiredEndMs.coerceIn(cumulativeMs + safeMinMs, maxAllowedEndMs)
+            }
+            result[i] = (clampedEndMs - cumulativeMs).toInt().coerceAtLeast(safeMinMs)
+            cumulativeMs = clampedEndMs
+        }
+        return result.toList()
+    }
+
+    /**
+     * Calcula duraciones uniformes con redondeo acumulativo cuya suma exacta es [totalDurationMs].
+     */
+    fun distributeUniformDurationsMs(
+        frameCount: Int,
+        totalDurationMs: Long,
+        minFrameMs: Int = 20
+    ): List<Int> {
+        if (frameCount <= 0) return emptyList()
+        val safeMinMs = minFrameMs.coerceAtLeast(10)
+        val safeTotalMs = totalDurationMs.coerceAtLeast((frameCount * safeMinMs).toLong())
+        val result = IntArray(frameCount)
+        var cumulativeMs = 0L
+        for (i in 0 until frameCount) {
+            val desiredEndMs = if (i == frameCount - 1) {
+                safeTotalMs
+            } else {
+                kotlin.math.round(((i + 1).toDouble() * safeTotalMs) / frameCount.toDouble()).toLong()
+            }
+            val minRemainingMs = (frameCount - 1 - i) * safeMinMs.toLong()
+            val clampedEndMs = if (i == frameCount - 1) {
+                safeTotalMs
+            } else {
+                desiredEndMs.coerceIn(cumulativeMs + safeMinMs, safeTotalMs - minRemainingMs)
+            }
+            result[i] = (clampedEndMs - cumulativeMs).toInt().coerceAtLeast(safeMinMs)
+            cumulativeMs = clampedEndMs
+        }
+        return result.toList()
+    }
+
+    /**
+     * Al diezmar fotogramas (Etapa 3), fusiona las duraciones de los cuadros omitidos en el cuadro
+     * retenido anterior para conservar intacta la velocidad real 1.0x y la duracion total exacta.
+     */
+    fun mergeDecimatedFrameDurations(
+        originalDurationsMs: List<Int>,
+        keptIndices: List<Int>
+    ): List<Int> {
+        if (originalDurationsMs.isEmpty() || keptIndices.isEmpty()) return emptyList()
+        val sortedUnique = keptIndices.filter { it in originalDurationsMs.indices }.distinct().sorted()
+        if (sortedUnique.isEmpty()) return emptyList()
+
+        val merged = mutableListOf<Int>()
+        for (k in sortedUnique.indices) {
+            val startIdx = if (k == 0) 0 else sortedUnique[k]
+            val endExclusive = if (k + 1 < sortedUnique.size) sortedUnique[k + 1] else originalDurationsMs.size
+            var sum = 0
+            for (i in startIdx until endExclusive) {
+                sum += originalDurationsMs[i].coerceAtLeast(10)
+            }
+            merged.add(sum.coerceAtLeast(10))
+        }
+        return merged
+    }
 
     data class PlaybackPlan(
         val frameIndices: List<Int>,
@@ -130,7 +229,11 @@ object AnimatedWebpEncoder {
         }
 
         return try {
-            val frameDurationMs = animationData.frameDurationMs
+            val initialDurations = if (animationData.frameDurationsMs.size == frames.size) {
+                animationData.frameDurationsMs
+            } else {
+                List(frames.size) { animationData.frameDurationMs.coerceAtLeast(20) }
+            }
 
             // 1. Ajustar cada fotograma a 512x512 transparente usando el renderizador compartido (soporta crop X/Y, escala, rotacion y offset)
             val processedBitmaps = frames.map { rawBitmap ->
@@ -139,95 +242,105 @@ object AnimatedWebpEncoder {
                 canvasBitmap
             }
 
-            DiagnosticLogger.log("WebpEncoder", "Codificando ${processedBitmaps.size} cuadros a Animated WebP (duracion=${frameDurationMs}ms)...")
+            DiagnosticLogger.log("WebpEncoder", "Codificando ${processedBitmaps.size} cuadros a Animated WebP (duracionTotal=${initialDurations.sum()}ms)...")
 
-            // 2. Comprimir fotogramas en WebP animado garantizando duracion <= maxOutputMs y tamano < 485 KB
+            // 2. Comprimir fotogramas en WebP animado garantizando duracion exacta <= maxOutputMs y tamano < 485 KB
             val extraBitmapsToRecycle = mutableListOf<Bitmap>()
             var currentFrames = processedBitmaps
-            val maxAllowedFrameMs = (maxOutputMs / currentFrames.size.coerceAtLeast(2)).toInt().coerceIn(50, 220)
-            var currentDurationMs = frameDurationMs.coerceIn(40, maxAllowedFrameMs)
+            var currentDurations = initialDurations.let { durs ->
+                val sumMs = durs.sumOf { it.toLong() }
+                if (sumMs > maxOutputMs && durs.isNotEmpty()) {
+                    scaleDurationsToTarget(durs, maxOutputMs)
+                } else {
+                    durs.map { it.coerceAtLeast(20) }
+                }
+            }
             var quality = 70
-            var webpBytes = encodeToAnimatedWebp(currentFrames, currentDurationMs, quality)
+            var webpBytes = encodeToAnimatedWebp(currentFrames, currentDurations, quality)
 
-            // Etapa 1: Reduccion progresiva de calidad manteniendo el 100% de los fotogramas
+            // Etapa 1: Reduccion progresiva de calidad manteniendo el 100% de los fotogramas y tiempos exactos
             while (webpBytes.size > SAFETY_MARGIN_BYTES && quality > 16) {
                 quality -= 6
-                webpBytes = encodeToAnimatedWebp(currentFrames, currentDurationMs, quality)
+                webpBytes = encodeToAnimatedWebp(currentFrames, currentDurations, quality)
             }
 
-            // Etapa 2: Solo si NO hay recorte explicito del usuario, aplicar reescalado adaptativo (0.85x) manteniendo 512x512 transparente
-            // Si el usuario aplico recorte o zoom, nunca reescalar hacia abajo para no reintroducir bordes transparentes en los 4 costados
+            // Etapa 2: Solo si NO hay recorte explicito del usuario, aplicar reescalado adaptativo (0.85x, luego 0.72x)
+            // manteniendo 512x512 transparente, 100% de fotogramas y tiempos exactos para preservar sincronia A/V
             if (!cropParams.hasAnyTransformOrCrop && webpBytes.size > SAFETY_MARGIN_BYTES && currentFrames.size >= 2) {
-                val scaleFactor = 0.85f
-                val targetScaledSize = (TARGET_SIZE_PX * scaleFactor).toInt()
-                val offset = ((TARGET_SIZE_PX - targetScaledSize) / 2f)
-                val scaledBitmaps = currentFrames.map { bmp ->
-                    val scaled = Bitmap.createScaledBitmap(bmp, targetScaledSize, targetScaledSize, true)
-                    val padded = Bitmap.createBitmap(TARGET_SIZE_PX, TARGET_SIZE_PX, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(padded)
-                    canvas.drawBitmap(scaled, offset, offset, Paint(Paint.FILTER_BITMAP_FLAG))
-                    scaled.recycle()
-                    padded
-                }
-                extraBitmapsToRecycle.addAll(scaledBitmaps)
-                quality = 50
-                var candidateBytes = encodeToAnimatedWebp(scaledBitmaps, currentDurationMs, quality)
-                while (candidateBytes.size > SAFETY_MARGIN_BYTES && quality > 15) {
-                    quality -= 5
-                    candidateBytes = encodeToAnimatedWebp(scaledBitmaps, currentDurationMs, quality)
-                }
-                if (candidateBytes.isNotEmpty() && candidateBytes.size < webpBytes.size) {
-                    webpBytes = candidateBytes
-                    currentFrames = scaledBitmaps
+                for (scaleFactor in listOf(0.85f, 0.72f)) {
+                    if (webpBytes.size <= SAFETY_MARGIN_BYTES) break
+                    val targetScaledSize = (TARGET_SIZE_PX * scaleFactor).toInt()
+                    val offset = ((TARGET_SIZE_PX - targetScaledSize) / 2f)
+                    val scaledBitmaps = processedBitmaps.map { bmp ->
+                        val scaled = Bitmap.createScaledBitmap(bmp, targetScaledSize, targetScaledSize, true)
+                        val padded = Bitmap.createBitmap(TARGET_SIZE_PX, TARGET_SIZE_PX, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(padded)
+                        canvas.drawBitmap(scaled, offset, offset, Paint(Paint.FILTER_BITMAP_FLAG))
+                        scaled.recycle()
+                        padded
+                    }
+                    extraBitmapsToRecycle.addAll(scaledBitmaps)
+                    quality = 50
+                    var candidateBytes = encodeToAnimatedWebp(scaledBitmaps, currentDurations, quality)
+                    while (candidateBytes.size > SAFETY_MARGIN_BYTES && quality > 14) {
+                        quality -= 6
+                        candidateBytes = encodeToAnimatedWebp(scaledBitmaps, currentDurations, quality)
+                    }
+                    if (candidateBytes.isNotEmpty() && candidateBytes.size < webpBytes.size) {
+                        webpBytes = candidateBytes
+                        currentFrames = scaledBitmaps
+                    }
                 }
             }
 
-            // Etapa 3: Si aun supera 485 KB en videos con ruido masivo, ajustar cantidad de cuadros
-            // REGLA CRITICA: Se mantiene una cadencia fluida (<= 95ms / >= 10.5 FPS), NUNCA se alarga a 260ms (slideshow)
+            // Etapa 3: Si aun supera 485 KB en videos con ruido masivo, diezmar cuadros FUSIONANDO duraciones
+            // para preservar exactamente la velocidad 1.0x y la sincronia con el audio (sin acelerar el video)
             if (webpBytes.size > SAFETY_MARGIN_BYTES && currentFrames.size > 20) {
-                val fluidDurationMs = minOf(currentDurationMs, 95)
+                val baseFrames = currentFrames
+                val baseDurations = currentDurations
                 val frameSteps = listOf(
-                    (currentFrames.size * 0.78).toInt(),
-                    (currentFrames.size * 0.62).toInt(),
-                    (currentFrames.size * 0.48).toInt(),
-                    (currentFrames.size * 0.38).toInt()
+                    (baseFrames.size * 0.78).toInt(),
+                    (baseFrames.size * 0.65).toInt(),
+                    (baseFrames.size * 0.52).toInt()
                 )
 
                 for (targetCount in frameSteps) {
                     if (webpBytes.size <= SAFETY_MARGIN_BYTES || targetCount < 14) break
-                    val step = currentFrames.size.toFloat() / targetCount
-                    val candidateFrames = (0 until targetCount).map { k ->
-                        val idx = (k * step).toInt().coerceIn(0, currentFrames.size - 1)
-                        currentFrames[idx]
+                    val step = baseFrames.size.toFloat() / targetCount
+                    val keptIndices = (0 until targetCount).map { k ->
+                        (k * step).toInt().coerceIn(0, baseFrames.size - 1)
+                    }.distinct()
+                    val candidateDurations = mergeDecimatedFrameDurations(baseDurations, keptIndices)
+                    if (candidateDurations.maxOrNull()?.let { it > 220 } == true) {
+                        continue
                     }
+                    val candidateFrames = keptIndices.map { baseFrames[it] }
                     quality = 45
-                    var candidateBytes = encodeToAnimatedWebp(candidateFrames, fluidDurationMs, quality)
+                    var candidateBytes = encodeToAnimatedWebp(candidateFrames, candidateDurations, quality)
                     while (candidateBytes.size > SAFETY_MARGIN_BYTES && quality > 12) {
                         quality -= 5
-                        candidateBytes = encodeToAnimatedWebp(candidateFrames, fluidDurationMs, quality)
+                        candidateBytes = encodeToAnimatedWebp(candidateFrames, candidateDurations, quality)
                     }
                     if (candidateBytes.isNotEmpty() && candidateBytes.size < webpBytes.size) {
                         webpBytes = candidateBytes
-                        currentDurationMs = fluidDurationMs
+                        currentFrames = candidateFrames
+                        currentDurations = candidateDurations
                         if (candidateBytes.size <= SAFETY_MARGIN_BYTES) break
                     }
                 }
             }
 
-            // Etapa 4: Guarda final estricta de seguridad (<485 KB) manteniendo fluidez a 90ms (11.1 FPS)
+            // Etapa 4: Guarda final estricta (<485 KB) recortando desde el final (prefijo exacto a velocidad 1.0x)
+            // para garantizar sincronia perfecta con el audio sin acelerar la reproduccion
             while (webpBytes.size > SAFETY_MARGIN_BYTES && currentFrames.size > 12) {
-                val newCount = (currentFrames.size * 0.75).toInt()
-                val step = currentFrames.size.toFloat() / newCount
-                val candidateFrames = (0 until newCount).map { k ->
-                    val idx = (k * step).toInt().coerceIn(0, currentFrames.size - 1)
-                    currentFrames[idx]
-                }
-                val fluidDurationMs = 90
-                val candidateBytes = encodeToAnimatedWebp(candidateFrames, fluidDurationMs, 12)
+                val newCount = (currentFrames.size * 0.80).toInt().coerceAtLeast(10)
+                val candidateFrames = currentFrames.take(newCount)
+                val candidateDurations = currentDurations.take(newCount)
+                val candidateBytes = encodeToAnimatedWebp(candidateFrames, candidateDurations, 12)
                 if (candidateBytes.isNotEmpty() && candidateBytes.size < webpBytes.size) {
                     webpBytes = candidateBytes
                     currentFrames = candidateFrames
-                    currentDurationMs = fluidDurationMs
+                    currentDurations = candidateDurations
                 } else {
                     break
                 }
@@ -237,7 +350,8 @@ object AnimatedWebpEncoder {
             processedBitmaps.forEach { it.recycle() }
             extraBitmapsToRecycle.forEach { if (!it.isRecycled) it.recycle() }
 
-            DiagnosticLogger.log("WebpEncoder", "encodeToAnimatedWebp resultado: ${webpBytes.size} bytes (calidad=$quality, duracion=${currentDurationMs}ms)")
+            val finalTotalDurationMs = currentDurations.sumOf { it.toLong() }
+            DiagnosticLogger.log("WebpEncoder", "encodeToAnimatedWebp resultado: ${webpBytes.size} bytes (calidad=$quality, cuadros=${currentFrames.size}, duracionTotal=${finalTotalDurationMs}ms)")
             if (webpBytes.isEmpty()) {
                 DiagnosticLogger.logError("WebpEncoder", "encodeToAnimatedWebp devolvio 0 bytes!")
                 return false
@@ -302,8 +416,30 @@ object AnimatedWebpEncoder {
                         if (idx !in keepSet) bmp.recycle()
                     }
                     val selectedFrames = plan.frameIndices.map { animatedWebpResult.frames[it] }
-                    DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming decodifico ${selectedFrames.size} cuadros desde Animated WebP a ${plan.frameDurationMs}ms/frame (maxOutputMs=$maxOutputMs)")
-                    return AnimationFrames(selectedFrames, plan.frameDurationMs)
+                    val targetTotalMs = if (speedConfig.mode == VideoDurationMode.TRUNCATE_AT_MAX &&
+                        kotlin.math.abs(speedConfig.speedMultiplier - 1.0f) < 0.01f &&
+                        speedConfig.targetDurationMs == null &&
+                        plan.frameIndices.size == animatedWebpResult.frames.size &&
+                        animatedWebpResult.frameDurationsMs.size == selectedFrames.size
+                    ) {
+                        // Preservar duraciones exactas originales al recortar sin cambiar velocidad
+                        val exactDurations = animatedWebpResult.frameDurationsMs
+                        DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming decodifico ${selectedFrames.size} cuadros desde Animated WebP preservando duraciones exactas (total=${exactDurations.sum()}ms)")
+                        return AnimationFrames(selectedFrames, plan.frameDurationMs, exactDurations)
+                    } else {
+                        val origTotalMs = animatedWebpResult.frameDurationsMs.sumOf { it.toLong() }
+                        val effSpeed = speedConfig.calculateEffectiveMultiplier(origTotalMs, packMaxDurationMs)
+                        val desiredOutMs = if (speedConfig.mode == VideoDurationMode.FIT_FULL_VIDEO) {
+                            kotlin.math.round(origTotalMs / effSpeed.toDouble()).toLong().coerceIn(300L, maxOutputMs)
+                        } else {
+                            val selectedOrigMs = plan.frameIndices.sumOf { animatedWebpResult.frameDurationsMs.getOrElse(it) { animatedWebpResult.frameDurationMs }.toLong() }
+                            kotlin.math.round(selectedOrigMs / effSpeed.toDouble()).toLong().coerceIn(300L, maxOutputMs)
+                        }
+                        desiredOutMs
+                    }
+                    val distributed = distributeUniformDurationsMs(selectedFrames.size, targetTotalMs)
+                    DiagnosticLogger.log("WebpEncoder", "extractFramesWithTiming decodifico ${selectedFrames.size} cuadros desde Animated WebP a ${plan.frameDurationMs}ms/frame (total=${distributed.sum()}ms, maxOutputMs=$maxOutputMs)")
+                    return AnimationFrames(selectedFrames, plan.frameDurationMs, distributed)
                 }
             }
         }
@@ -371,7 +507,8 @@ object AnimatedWebpEncoder {
                             frames.add(bitmap)
                         }
                         if (frames.isNotEmpty()) {
-                            return AnimationFrames(frames, frameDurationMs)
+                            val exactDurations = distributeUniformDurationsMs(frames.size, effectiveOutputDurationMs)
+                            return AnimationFrames(frames, frameDurationMs, exactDurations)
                         }
                     }
                 }
@@ -541,8 +678,9 @@ object AnimatedWebpEncoder {
                     }
 
                     if (frames.isNotEmpty()) {
-                        DiagnosticLogger.log("WebpEncoder", "MediaMetadataRetriever finalizo con exito: ${frames.size} cuadros")
-                        return AnimationFrames(frames, frameDurationMs)
+                        val exactDurations = distributeUniformDurationsMs(frames.size, effectiveDurationMs)
+                        DiagnosticLogger.log("WebpEncoder", "MediaMetadataRetriever finalizo con exito: ${frames.size} cuadros (total=${exactDurations.sum()}ms)")
+                        return AnimationFrames(frames, frameDurationMs, exactDurations)
                     }
                 } catch (e: Exception) {
                     DiagnosticLogger.logError("WebpEncoder", "Excepcion durante lectura de MediaMetadataRetriever: ${e.message}", e)
@@ -589,12 +727,25 @@ object AnimatedWebpEncoder {
     }
 
     /**
-     * Muxea una lista de Bitmaps en un archivo Animated WebP estandar compatible con WhatsApp.
+     * Muxea una lista de Bitmaps en un archivo Animated WebP estandar compatible con WhatsApp
+     * usando una duracion fija por fotograma.
+     */
+    fun encodeToAnimatedWebp(
+        bitmaps: List<Bitmap>,
+        frameDurationMs: Int,
+        quality: Int = 75
+    ): ByteArray {
+        return encodeToAnimatedWebp(bitmaps, List(bitmaps.size) { frameDurationMs }, quality)
+    }
+
+    /**
+     * Muxea una lista de Bitmaps en un archivo Animated WebP estandar compatible con WhatsApp
+     * respetando la duracion individual (en ms) de cada chunk ANMF para sincronia precisa A/V.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun encodeToAnimatedWebp(
         bitmaps: List<Bitmap>,
-        frameDurationMs: Int,
+        frameDurationsMs: List<Int>,
         quality: Int = 75
     ): ByteArray {
         if (bitmaps.isEmpty()) return ByteArray(0)
@@ -611,7 +762,10 @@ object AnimatedWebpEncoder {
         val dispatcher = Dispatchers.Default.limitedParallelism(maxParallelism)
 
         val encodedFrames = runBlocking(dispatcher) {
-            bitmaps.map { bitmap ->
+            bitmaps.mapIndexed { idx, bitmap ->
+                val durMs = frameDurationsMs.getOrElse(idx) {
+                    frameDurationsMs.lastOrNull() ?: 66
+                }.coerceAtLeast(10)
                 async {
                     val baos = ByteArrayOutputStream()
                     bitmap.compress(format, quality, baos)
@@ -623,9 +777,9 @@ object AnimatedWebpEncoder {
                         singleWebp = fallbackBaos.toByteArray()
                         subchunks = extractPayloadSubchunks(singleWebp)
                     }
-                    subchunks
+                    Pair(subchunks, durMs)
                 }
-            }.awaitAll().filter { it.isNotEmpty() }
+            }.awaitAll().filter { it.first.isNotEmpty() }
         }
 
         if (encodedFrames.isEmpty()) return ByteArray(0)
@@ -655,7 +809,7 @@ object AnimatedWebpEncoder {
         writeUInt16LE(output, 0) // Loop count = 0 (loop infinito para WhatsApp)
 
         // Chunks ANMF (Un chunk por cada fotograma)
-        for (subchunkData in encodedFrames) {
+        for ((subchunkData, durMs) in encodedFrames) {
             output.write(byteArrayOf('A'.code.toByte(), 'N'.code.toByte(), 'M'.code.toByte(), 'F'.code.toByte()))
 
             val anmfDataLength = 16 + subchunkData.size
@@ -665,7 +819,7 @@ object AnimatedWebpEncoder {
             writeUInt24LE(output, 0) // Frame Y offset (0)
             writeUInt24LE(output, TARGET_SIZE_PX - 1) // Frame Width - 1 (511)
             writeUInt24LE(output, TARGET_SIZE_PX - 1) // Frame Height - 1 (511)
-            writeUInt24LE(output, frameDurationMs.coerceAtLeast(10)) // Duracion en ms
+            writeUInt24LE(output, durMs.coerceAtLeast(10)) // Duracion exacta en ms
             output.write(0x02) // Flags: blend method (alpha blend = 0, dispose = no dispose)
 
             output.write(subchunkData)
@@ -785,34 +939,202 @@ object AnimatedWebpEncoder {
     fun readAnimatedWebpDurationMs(webpFile: File): Long {
         if (!webpFile.exists() || webpFile.length() < 12L) return 0L
         return try {
-            val bytes = webpFile.readBytes()
-            if (bytes.size < 12 ||
-                String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
-                String(bytes, 8, 4, Charsets.US_ASCII) != "WEBP"
-            ) {
-                return 0L
-            }
-            var totalMs = 0L
-            var offset = 12
-            while (offset + 8 <= bytes.size) {
-                val fourCc = String(bytes, offset, 4, Charsets.US_ASCII)
-                val chunkSize = readUInt32LE(bytes, offset + 4)
-                if (chunkSize < 0) break
-                val paddedSize = chunkSize + (chunkSize and 1)
-                if (fourCc == "ANMF" && offset + 8 + 16 <= bytes.size) {
-                    val dOffset = offset + 8 + 12
-                    val frameDurationMs = (bytes[dOffset].toInt() and 0xFF) or
-                        ((bytes[dOffset + 1].toInt() and 0xFF) shl 8) or
-                        ((bytes[dOffset + 2].toInt() and 0xFF) shl 16)
-                    totalMs += frameDurationMs.toLong()
-                }
-                val next = offset + 8 + paddedSize
-                if (next <= offset || next > bytes.size) break
-                offset = next
-            }
-            totalMs
+            readAnimatedWebpDurationMs(webpFile.readBytes())
         } catch (_: Exception) {
             0L
+        }
+    }
+
+    fun readAnimatedWebpDurationMs(bytes: ByteArray): Long {
+        if (bytes.size < 12 ||
+            String(bytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(bytes, 8, 4, Charsets.US_ASCII) != "WEBP"
+        ) {
+            return 0L
+        }
+        var totalMs = 0L
+        var offset = 12
+        while (offset + 8 <= bytes.size) {
+            val fourCc = String(bytes, offset, 4, Charsets.US_ASCII)
+            val chunkSize = readUInt32LE(bytes, offset + 4)
+            if (chunkSize < 0) break
+            val paddedSize = chunkSize + (chunkSize and 1)
+            if (fourCc == "ANMF" && offset + 8 + 16 <= bytes.size) {
+                val dOffset = offset + 8 + 12
+                val frameDurationMs = (bytes[dOffset].toInt() and 0xFF) or
+                    ((bytes[dOffset + 1].toInt() and 0xFF) shl 8) or
+                    ((bytes[dOffset + 2].toInt() and 0xFF) shl 16)
+                totalMs += frameDurationMs.toLong()
+            }
+            val next = offset + 8 + paddedSize
+            if (next <= offset || next > bytes.size) break
+            offset = next
+        }
+        return totalMs
+    }
+
+    private fun scaleDurationsToTarget(durations: List<Int>, targetTotalMs: Long): List<Int> {
+        val count = durations.size
+        if (count == 0) return emptyList()
+        val currentTotalMs = durations.sumOf { it.toLong().coerceAtLeast(10L) }
+        val safeTarget = targetTotalMs.coerceAtLeast(count * 10L)
+        if (currentTotalMs == safeTarget) return durations.map { it.coerceAtLeast(10) }
+
+        val result = IntArray(count)
+        var cumulativeSrc = 0L
+        var cumulativeDst = 0L
+        for (i in 0 until count) {
+            cumulativeSrc += durations[i].toLong().coerceAtLeast(10L)
+            val desiredDst = if (i == count - 1) {
+                safeTarget
+            } else {
+                ((cumulativeSrc * safeTarget) + currentTotalMs / 2L) / currentTotalMs
+            }
+            val minRemaining = (count - 1 - i) * 10L
+            val clampedDst = if (i == count - 1) {
+                safeTarget
+            } else {
+                desiredDst.coerceIn(cumulativeDst + 10L, safeTarget - minRemaining)
+            }
+            result[i] = (clampedDst - cumulativeDst).toInt().coerceAtLeast(10)
+            cumulativeDst = clampedDst
+        }
+        return result.toList()
+    }
+
+    /**
+     * Ajusta in-place los campos de duracion (24-bit LE) de los chunks ANMF de un WebP animado
+     * para igualar al milisegundo exacto [targetDurationMs] (la duracion real de bucle del audio),
+     * sin recodificar pixeles ni alterar el peso en bytes.
+     *
+     * Cuando el delta es pequeno y positivo (tipico de priming + padding del encoder AAC-LC),
+     * absorbe [leadingPrimingMs] en el primer cuadro y el resto del padding en el ultimo cuadro,
+     * manteniendo todos los cuadros intermedios alineados y eliminando la deriva acumulada en bucle.
+     */
+    fun syncAnimatedWebpDurationBytes(
+        webpBytes: ByteArray,
+        targetDurationMs: Long,
+        leadingPrimingMs: Long = 0L
+    ): ByteArray? {
+        if (webpBytes.size < 12 ||
+            String(webpBytes, 0, 4, Charsets.US_ASCII) != "RIFF" ||
+            String(webpBytes, 8, 4, Charsets.US_ASCII) != "WEBP"
+        ) {
+            return null
+        }
+        if (targetDurationMs <= 0L || targetDurationMs > 9900L) return null
+
+        val durationOffsets = mutableListOf<Int>()
+        val durations = mutableListOf<Int>()
+        var offset = 12
+        while (offset + 8 <= webpBytes.size) {
+            val fourCc = String(webpBytes, offset, 4, Charsets.US_ASCII)
+            val chunkSize = readUInt32LE(webpBytes, offset + 4)
+            if (chunkSize < 0) break
+            val paddedSize = chunkSize + (chunkSize and 1)
+            if (fourCc == "ANMF" && offset + 8 + 16 <= webpBytes.size) {
+                val dOffset = offset + 8 + 12
+                val frameDur = readUInt24LE(webpBytes, dOffset).coerceAtLeast(10)
+                durationOffsets.add(dOffset)
+                durations.add(frameDur)
+            }
+            val next = offset + 8 + paddedSize
+            if (next <= offset || next > webpBytes.size) break
+            offset = next
+        }
+
+        val count = durations.size
+        if (count == 0 || targetDurationMs < count * 10L) return null
+
+        val currentTotalMs = durations.sumOf { it.toLong() }
+        val deltaMs = targetDurationMs - currentTotalMs
+        if (deltaMs == 0L) return webpBytes.copyOf()
+
+        val newDurations: List<Int> = if (deltaMs in 1L..160L && leadingPrimingMs > 0L) {
+            val mutable = durations.toMutableList()
+            val leadAdd = minOf(deltaMs, leadingPrimingMs.coerceIn(0L, 60L)).toInt()
+            mutable[0] = mutable[0] + leadAdd
+            val remaining = (deltaMs - leadAdd).toInt()
+            if (remaining <= 60) {
+                mutable[count - 1] = mutable[count - 1] + remaining
+                mutable
+            } else {
+                val tailAdd = 40
+                mutable[count - 1] = mutable[count - 1] + tailAdd
+                scaleDurationsToTarget(mutable, targetDurationMs)
+            }
+        } else {
+            scaleDurationsToTarget(durations, targetDurationMs)
+        }
+
+        val patched = webpBytes.copyOf()
+        for (i in 0 until count) {
+            val dOffset = durationOffsets[i]
+            val dur = newDurations[i].coerceAtLeast(10)
+            patched[dOffset] = (dur and 0xFF).toByte()
+            patched[dOffset + 1] = ((dur shr 8) and 0xFF).toByte()
+            patched[dOffset + 2] = ((dur shr 16) and 0xFF).toByte()
+        }
+        return patched
+    }
+
+    fun syncAnimatedWebpDurationMs(
+        webpFile: File,
+        targetDurationMs: Long,
+        leadingPrimingMs: Long = 0L
+    ): Boolean {
+        if (!webpFile.exists() || webpFile.length() < 12L) return false
+        return try {
+            val original = webpFile.readBytes()
+            val patched = syncAnimatedWebpDurationBytes(original, targetDurationMs, leadingPrimingMs)
+                ?: return false
+            webpFile.writeBytes(patched)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Obtiene el PTS de presentacion (en microsegundos) del primer cuadro de video mostrado,
+     * examinando los primeros paquetes del track de video para tolerar reordenamiento de B-frames.
+     */
+    fun extractFirstVideoPtsUs(context: Context, sourceUri: Uri): Long {
+        val extractor = MediaExtractor()
+        var fis: java.io.FileInputStream? = null
+        return try {
+            val localFile = if (sourceUri.scheme == "file" && sourceUri.path != null) {
+                File(sourceUri.path!!)
+            } else null
+            if (localFile != null && localFile.exists()) {
+                fis = java.io.FileInputStream(localFile)
+                extractor.setDataSource(fis.fd)
+            } else {
+                extractor.setDataSource(context, sourceUri, null)
+            }
+            var videoTrack = -1
+            for (i in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("video/")) {
+                    videoTrack = i
+                    break
+                }
+            }
+            if (videoTrack < 0) return 0L
+            extractor.selectTrack(videoTrack)
+            var minPtsUs = Long.MAX_VALUE
+            for (step in 0 until 8) {
+                val pts = extractor.sampleTime
+                if (pts < 0L) break
+                if (pts < minPtsUs) minPtsUs = pts
+                if (!extractor.advance()) break
+            }
+            if (minPtsUs == Long.MAX_VALUE) 0L else minPtsUs
+        } catch (_: Exception) {
+            0L
+        } finally {
+            try { extractor.release() } catch (_: Exception) {}
+            try { fis?.close() } catch (_: Exception) {}
         }
     }
 
@@ -941,8 +1263,8 @@ object AnimatedWebpEncoder {
 
         if (frames.isEmpty()) return null
 
-        val avgDuration = if (durations.isNotEmpty()) durations.average().toInt().coerceIn(30, 140) else 66
-        return AnimationFrames(frames, avgDuration)
+        val avgDuration = if (durations.isNotEmpty()) durations.average().toInt().coerceIn(20, 220) else 66
+        return AnimationFrames(frames, avgDuration, durations)
     }
 
     private fun decodeWebpFrameSubchunks(
@@ -1327,7 +1649,11 @@ object AnimatedWebpEncoder {
 
             var firstPtsUs = -1L
             var lastPtsUs = -1L
+            var lastSeenDecodedPtsUs = -1L
+            var totalDecodedVideoFrames = 0
+            var reachedClipLimit = false
             var nextTargetRelativePtsUs = 0L
+            val framePtsUs = mutableListOf<Long>()
 
             while (!isOutputEOS && decodedBitmaps.size < targetFramesCount) {
                 if (!isInputEOS) {
@@ -1362,27 +1688,33 @@ object AnimatedWebpEncoder {
                         val relativePtsUs = currentPtsUs - firstPtsUs
 
                         if (relativePtsUs >= clipDurationUs) {
+                            reachedClipLimit = true
                             isOutputEOS = true
-                        } else if (relativePtsUs >= nextTargetRelativePtsUs - 10_000L) {
-                            // Este cuadro califica para el muestreo uniforme
-                            val image = try {
-                                codec.getOutputImage(outIdx)
-                            } catch (e: Exception) {
-                                null
-                            }
-                            if (image != null) {
-                                try {
-                                    val bmp = imageToBitmap(image)
-                                    if (bmp != null) {
-                                        decodedBitmaps.add(bmp)
-                                        lastPtsUs = currentPtsUs
-                                        nextTargetRelativePtsUs += frameIntervalUs
-                                        if (nextTargetRelativePtsUs <= relativePtsUs) {
-                                            nextTargetRelativePtsUs = relativePtsUs + frameIntervalUs
+                        } else {
+                            lastSeenDecodedPtsUs = currentPtsUs
+                            totalDecodedVideoFrames++
+                            if (relativePtsUs >= nextTargetRelativePtsUs - 10_000L) {
+                                // Este cuadro califica para el muestreo uniforme
+                                val image = try {
+                                    codec.getOutputImage(outIdx)
+                                } catch (e: Exception) {
+                                    null
+                                }
+                                if (image != null) {
+                                    try {
+                                        val bmp = imageToBitmap(image)
+                                        if (bmp != null) {
+                                            decodedBitmaps.add(bmp)
+                                            framePtsUs.add(currentPtsUs)
+                                            lastPtsUs = currentPtsUs
+                                            nextTargetRelativePtsUs += frameIntervalUs
+                                            if (nextTargetRelativePtsUs <= relativePtsUs) {
+                                                nextTargetRelativePtsUs = relativePtsUs + frameIntervalUs
+                                            }
                                         }
+                                    } finally {
+                                        try { image.close() } catch (ignored: Exception) {}
                                     }
-                                } finally {
-                                    try { image.close() } catch (ignored: Exception) {}
                                 }
                             }
                         }
@@ -1398,27 +1730,73 @@ object AnimatedWebpEncoder {
                 }
             }
 
-            val actualSourceDurationMs = if (firstPtsUs >= 0L && lastPtsUs > firstPtsUs) {
-                ((lastPtsUs - firstPtsUs) / 1000L).coerceAtLeast(300L)
-            } else {
-                sourceDurationMs
-            }
-            val actualDecodedDurationMs = (actualSourceDurationMs / effectiveSpeedMultiplier).toLong().coerceIn(300L, maxOutMs)
-            val actualFrameDurationMs = (actualDecodedDurationMs / decodedBitmaps.size.coerceAtLeast(1)).toInt().coerceIn(30, 220)
-            DiagnosticLogger.log("WebpEncoder", "MediaCodec decodifico exitosamente ${decodedBitmaps.size} cuadros uniformes (duracionPorCuadro=${actualFrameDurationMs}ms, duracionTotal=${actualDecodedDurationMs}ms, duracionOrigen=${actualSourceDurationMs}ms)")
-
             if (decodedBitmaps.isEmpty()) {
                 return null
             }
+
+            // Calcular la duracion real completa del clip (incluyendo el intervalo de visualizacion del ultimo cuadro)
+            val clipEndSourceUs = when {
+                reachedClipLimit || decodedBitmaps.size >= targetFramesCount -> clipDurationUs
+                firstPtsUs >= 0L && lastSeenDecodedPtsUs > firstPtsUs -> {
+                    val avgSourceStepUs = if (totalDecodedVideoFrames > 1) {
+                        (lastSeenDecodedPtsUs - firstPtsUs) / (totalDecodedVideoFrames - 1)
+                    } else {
+                        frameIntervalUs
+                    }
+                    val estimatedSampleEndUs = if (framePtsUs.size > 1) {
+                        val avgSampleStepUs = (lastPtsUs - firstPtsUs) / (framePtsUs.size - 1)
+                        (lastPtsUs - firstPtsUs) + avgSampleStepUs
+                    } else {
+                        (lastSeenDecodedPtsUs - firstPtsUs) + avgSourceStepUs
+                    }
+                    val decodedSpanUs = maxOf(
+                        (lastSeenDecodedPtsUs - firstPtsUs) + avgSourceStepUs,
+                        estimatedSampleEndUs
+                    )
+                    // Si la metadata del contenedor coincide de cerca con el span decodificado, respetar su fin exacto
+                    val metadataSpanUs = minOf(durationUs, clipDurationUs)
+                    if (metadataSpanUs >= (lastSeenDecodedPtsUs - firstPtsUs) &&
+                        kotlin.math.abs(metadataSpanUs - decodedSpanUs) <= 500_000L
+                    ) {
+                        metadataSpanUs
+                    } else {
+                        minOf(decodedSpanUs, clipDurationUs)
+                    }
+                }
+                else -> clipDurationUs
+            }.coerceAtLeast(300_000L)
+
+            val actualDecodedDurationMs = kotlin.math.round(clipEndSourceUs / (1000.0 * effectiveSpeedMultiplier))
+                .toLong()
+                .coerceIn(300L, maxOutMs)
 
             if (decodedBitmaps.size == 1) {
                 val copy = decodedBitmaps[0].copy(Bitmap.Config.ARGB_8888, true)
                 if (copy != null) {
                     decodedBitmaps.add(copy)
+                    framePtsUs.add(framePtsUs[0] + (clipEndSourceUs / 2L))
                 }
             }
 
-            AnimationFrames(decodedBitmaps, actualFrameDurationMs)
+            val exactDurationsMs = computeExactFrameDurationsMs(
+                framePtsUs = framePtsUs,
+                totalOutputDurationMs = actualDecodedDurationMs,
+                speedMultiplier = effectiveSpeedMultiplier,
+                minFrameMs = 20
+            )
+            val avgFrameDurationMs = if (exactDurationsMs.isNotEmpty()) {
+                kotlin.math.round(exactDurationsMs.average()).toInt().coerceIn(20, 220)
+            } else {
+                66
+            }
+            DiagnosticLogger.log("WebpEncoder", "MediaCodec decodifico exitosamente ${decodedBitmaps.size} cuadros exactos (duracionMedia=${avgFrameDurationMs}ms, duracionTotal=${exactDurationsMs.sum()}ms, firstPtsUs=$firstPtsUs)")
+
+            AnimationFrames(
+                frames = decodedBitmaps,
+                frameDurationMs = avgFrameDurationMs,
+                frameDurationsMs = exactDurationsMs,
+                firstVideoPtsUs = firstPtsUs.coerceAtLeast(0L)
+            )
         } catch (e: Exception) {
             DiagnosticLogger.logError("WebpEncoder", "Fallo decodificacion via MediaCodec: ${e.message}", e)
             null

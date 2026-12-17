@@ -33,7 +33,9 @@ import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.stickerforge.app.data.AppPreferences
 import com.stickerforge.app.ui.components.AppUpdateDialog
+import com.stickerforge.app.ui.components.LegalDisclaimerDialog
 import com.stickerforge.app.ui.components.ShareTargetPackDialog
 import com.stickerforge.app.ui.components.SharedMediaPayload
 import com.stickerforge.app.ui.components.VideoSpeedConfigDialog
@@ -66,6 +68,10 @@ class MainActivity : ComponentActivity() {
                         LocalOnBackPressedDispatcherOwner provides this@MainActivity
                     ) {
                     val context = LocalContext.current
+                    val appPreferences = remember(applicationContext) { AppPreferences(applicationContext) }
+                    var showLegalDisclaimer by remember {
+                        mutableStateOf(!appPreferences.isDisclaimerAccepted())
+                    }
                     var activeSharePayload by remember { pendingSharePayload }
                     var pendingSpeedTarget by remember { mutableStateOf<Triple<SharedMediaPayload, String, Boolean>?>(null) }
 
@@ -209,6 +215,18 @@ class MainActivity : ComponentActivity() {
                             onInstall = { stickerViewModel.installApk(context) },
                             onDismiss = { stickerViewModel.dismissUpdateDialog() },
                             onIgnoreThisVersion = { stickerViewModel.ignoreCurrentUpdate(context) }
+                        )
+                    }
+
+                    if (showLegalDisclaimer) {
+                        LegalDisclaimerDialog(
+                            onAccept = {
+                                appPreferences.setDisclaimerAccepted(true)
+                                showLegalDisclaimer = false
+                            },
+                            onCloseApp = {
+                                finishAffinity()
+                            }
                         )
                     }
                     }

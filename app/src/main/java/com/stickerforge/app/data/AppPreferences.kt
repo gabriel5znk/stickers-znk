@@ -35,10 +35,19 @@ class AppPreferences(context: Context) {
         prefs.edit().putString(KEY_APP_LANGUAGE, language.name).apply()
     }
 
+    fun isDisclaimerAccepted(): Boolean {
+        return prefs.getBoolean(KEY_DISCLAIMER_ACCEPTED, false)
+    }
+
+    fun setDisclaimerAccepted(accepted: Boolean) {
+        prefs.edit().putBoolean(KEY_DISCLAIMER_ACCEPTED, accepted).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "zinko_app_prefs"
         private const val KEY_PACK_SORT_OPTION = "pack_sort_option"
         private const val KEY_SKIP_DELETE_STICKER_CONFIRM = "skip_delete_sticker_confirm"
         private const val KEY_APP_LANGUAGE = "app_language"
+        private const val KEY_DISCLAIMER_ACCEPTED = "legal_disclaimer_accepted"
     }
 }

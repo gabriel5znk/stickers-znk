@@ -4,14 +4,14 @@ Directorio central de control de versiones y notas de lanzamiento. Este director
 
 ## Estado Actual
 
-- **Ultima release publicada**: `v1.4.1` (`versionCode: 6`)
-- **Release en desarrollo (UNRELEASED)**: `v1.5.0` (`versionCode: 7`) — [v1.5.0.md](./v1.5.0.md)
+- **Ultima release publicada**: `v1.5.0` (`versionCode: 7`)
+- **Release en desarrollo (UNRELEASED)**: Ninguna activa actualmente
 
 ## Registro de Versiones
 
 | Version | versionCode | Estado | Archivo | Resumen |
 |---|---|---|---|---|
-| `v1.5.0` | `7` | `UNRELEASED` | [v1.5.0.md](./v1.5.0.md) | Rebrand a Stickers ZNK, ingles por defecto para terceros idiomas en app y GitHub Pages, datos estructurados para buscadores/IAs y analisis automatico de VirusTotal |
+| `v1.5.0` | `7` | `RELEASED` | [v1.5.0.md](./v1.5.0.md) | Stickers con audio para WhatsApp con sincronizacion exacta A/V en bucle, rebrand a Stickers ZNK, ingles por defecto para terceros idiomas, aviso legal en primer inicio, pagina oficial mejorada y analisis automatico en VirusTotal |
 | `v1.4.1` | `6` | `RELEASED` | [v1.4.1.md](./v1.4.1.md) | Iconos adaptativos y web renovados con IconKitchen, logo de la app como tray icon predeterminado, flujo simplificado de velocidad, fotos de Twitter/X en packs estaticos, deteccion automatica de actualizaciones in-app y edicion de stickers estaticos tras reiniciar la app |
 | `v1.4.0` | `5` | `RELEASED` | [v1.4.0.md](./v1.4.0.md) | Soporte bilingue ES/EN en app y web, pagina promocional en GitHub Pages, duracion maxima personalizada, velocidad 0.5x-3.0x con vista previa, recorte manual X/Y, eliminacion rapida de fondo, seleccion multiple, importacion desde Facebook, ordenamiento persistente y mejoras de estabilidad |
 | `v1.3.0` | `4` | `RELEASED` | [v1.3.0.md](./v1.3.0.md) | Mover stickers, compartir desde Android, tray icon flexible, placeholders transparentes, recorte inteligente, paralelismo WebP y control de velocidad de video |
